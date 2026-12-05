@@ -1213,8 +1213,8 @@ body {
 }
 
 .scope-pills {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   background: var(--bg-page);
   border: 1px solid var(--border-subtle);
@@ -1222,11 +1222,8 @@ body {
   border-radius: 12px;
 }
 
-.scope-pills-4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
 .scope-pill {
+  flex: 1 1 calc(33.333% - 6px);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
@@ -1236,7 +1233,19 @@ body {
   padding: 8px 10px;
   border-radius: 9px;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
+}
+
+.export-preview-box {
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: var(--pantone-7710-light);
+  border: 1px solid var(--pantone-7710-border);
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--pantone-7710-text);
+  line-height: 1.4;
 }
 
 .scope-pill:hover {

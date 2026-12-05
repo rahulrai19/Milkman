@@ -376,15 +376,18 @@
       <form id="export-form" class="modal-form">
         <div class="form-field">
           <label>Report Period</label>
-          <div class="scope-pills scope-pills-4" role="radiogroup" aria-label="Export period">
-            <button type="button" class="scope-pill active" data-scope="cycle">Cycle</button>
+          <div class="scope-pills" role="radiogroup" aria-label="Export period">
+            <button type="button" class="scope-pill active" data-scope="current">Current View</button>
+            <button type="button" class="scope-pill" data-scope="cycle">Cycle</button>
             <button type="button" class="scope-pill" data-scope="monthly">Monthly</button>
             <button type="button" class="scope-pill" data-scope="yearly">Yearly</button>
             <button type="button" class="scope-pill" data-scope="custom">Custom Days</button>
           </div>
         </div>
 
-        <div class="form-row-2">
+        <div id="export-current-preview" class="export-preview-box"></div>
+
+        <div id="export-date-row" class="form-row-2 hidden">
           <div id="export-month-wrap" class="form-field">
             <label for="export-month-select">Month</label>
             <select id="export-month-select">
@@ -409,7 +412,7 @@
           </div>
         </div>
 
-        <div id="export-cycle-options" class="form-row-2">
+        <div id="export-cycle-options" class="form-row-2 hidden">
           <div class="form-field">
             <label for="export-cycle-mode-select">Cycle Length</label>
             <select id="export-cycle-mode-select">
@@ -435,6 +438,11 @@
             <input id="export-custom-end" type="number" min="1" max="31" value="10" />
           </div>
         </div>
+
+        <label id="export-rate-fat-wrap" class="checkbox-row">
+          <input id="export-include-rate-fat" type="checkbox" />
+          <span>Show Rate &amp; Fixed Fat columns (daily)</span>
+        </label>
 
         <label id="export-empty-wrap" class="checkbox-row hidden">
           <input id="export-include-empty" type="checkbox" />

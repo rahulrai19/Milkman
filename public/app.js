@@ -163,6 +163,8 @@
     cancelExportModalBtn: document.getElementById("cancel-export-modal-btn"),
     exportForm: document.getElementById("export-form"),
     exportScopePills: document.querySelectorAll(".scope-pill"),
+    exportCurrentPreview: document.getElementById("export-current-preview"),
+    exportDateRow: document.getElementById("export-date-row"),
     exportMonthWrap: document.getElementById("export-month-wrap"),
     exportMonthSelect: document.getElementById("export-month-select"),
     exportYearWrap: document.getElementById("export-year-wrap"),
@@ -174,6 +176,8 @@
     exportCustomRangeWrap: document.getElementById("export-custom-range-wrap"),
     exportCustomStart: document.getElementById("export-custom-start"),
     exportCustomEnd: document.getElementById("export-custom-end"),
+    exportRateFatWrap: document.getElementById("export-rate-fat-wrap"),
+    exportIncludeRateFat: document.getElementById("export-include-rate-fat"),
     exportEmptyWrap: document.getElementById("export-empty-wrap"),
     exportIncludeEmpty: document.getElementById("export-include-empty"),
     confirmExportBtn: document.getElementById("confirm-export-btn"),
@@ -1368,7 +1372,7 @@
   // Export PDF Filter (Cycle / Monthly / Yearly)
   // -------------------------------------------------------------------------
 
-  let activeExportScope = "cycle";
+  let activeExportScope = "current";
 
   function escapeHtml(str) {
     return String(str)
@@ -1384,9 +1388,12 @@
     el.exportScopePills.forEach((pill) => {
       pill.classList.toggle("active", pill.dataset.scope === scope);
     });
+    el.exportCurrentPreview.classList.toggle("hidden", scope !== "current");
+    el.exportDateRow.classList.toggle("hidden", scope === "current");
     el.exportMonthWrap.classList.toggle("hidden", scope === "yearly");
     el.exportCycleOptions.classList.toggle("hidden", scope !== "cycle");
     el.exportCustomRangeWrap.classList.toggle("hidden", scope !== "custom");
+    el.exportRateFatWrap.classList.toggle("hidden", scope === "yearly");
     el.exportEmptyWrap.classList.toggle("hidden", scope !== "monthly");
   }
 
@@ -1427,17 +1434,15 @@
     }
 
     const activeRange = getActiveDayRange();
+    const monthLabel = getMonthLabel(state.selectedYear, state.selectedMonth);
+    el.exportCurrentPreview.textContent = `Active View: ${monthLabel} | ${activeRange.label}`;
+
     el.exportCustomStart.value = String(activeRange.start);
     el.exportCustomEnd.value = String(activeRange.end);
+    el.exportIncludeRateFat.checked = Boolean(state.columns.rate || state.columns.fixed_fat);
     el.exportIncludeEmpty.checked = false;
 
-    const initialScope =
-      state.cycleMode === "monthly"
-        ? "monthly"
-        : state.cycleMode === "custom"
-          ? "custom"
-          : "cycle";
-    setExportScope(initialScope);
+    setExportScope("current");
     el.exportModal.classList.remove("hidden");
   }
 
@@ -1557,19 +1562,12 @@
     `;
   }
 
-  function renderShiftReportTableHtml(rows, totals, emptyMessage) {
+  function renderShiftReportTableHtml(rows, totals, emptyMessage, showRateFat = false) {
     const client = getActiveClient();
-    const hasRowOverrides =
-      client &&
-      rows.some(
-        (r) =>
-          (r.rate !== undefined && r.rate !== client.rate) ||
-          (r.fixed_fat !== undefined && r.fixed_fat !== client.fixed_fat)
-      );
     const col = {
       ...state.columns,
-      rate: Boolean(state.columns.rate || hasRowOverrides),
-      fixed_fat: Boolean(state.columns.fixed_fat || hasRowOverrides),
+      rate: Boolean(showRateFat),
+      fixed_fat: Boolean(showRateFat),
     };
     const th = (key, label) => (col[key] ? `<th>${label}</th>` : "");
     const visibleColCount = Object.values(col).filter(Boolean).length || 1;
@@ -1702,8 +1700,11 @@
     const monthIndex = Number(el.exportMonthSelect.value);
     const cycle = Number(el.exportCycleSelect.value);
     const includeEmpty = el.exportIncludeEmpty.checked;
+    const showRateFat = el.exportIncludeRateFat.checked;
 
-    if (!Number.isInteger(year) || year < 1900 || year > 2100) return;
+    if (activeExportScope !== "current" && (!Number.isInteger(year) || year < 1900 || year > 2100)) {
+      return;
+    }
 
     el.confirmExportBtn.disabled = true;
     const originalBtnText = el.confirmExportBtn.textContent;
@@ -1712,7 +1713,27 @@
     try {
       let printHtml = "";
 
-      if (activeExportScope === "cycle") {
+      if (activeExportScope === "current") {
+        const activeRange = getActiveDayRange();
+        const monthEntries = getClientMonthEntries(
+          client.id,
+          state.selectedYear,
+          state.selectedMonth
+        );
+        const entries = buildShiftListFromMonth(monthEntries, activeRange.start, activeRange.end);
+        const calc = await calculateEntriesViaApiOrLocal(client, entries);
+
+        const title = `MILK REPORT — ${client.name}`;
+        const subtitle = `${getMonthLabel(state.selectedYear, state.selectedMonth)} | ${activeRange.label} | Rate: ₹${client.rate} | Fixed Fat: ${client.fixed_fat}`;
+        printHtml =
+          renderExportSummaryHtml(title, subtitle, calc.totals) +
+          renderShiftReportTableHtml(
+            calc.rows,
+            calc.totals,
+            "No entries in the current view.",
+            showRateFat
+          );
+      } else if (activeExportScope === "cycle") {
         const monthEntries = await fetchMonthEntriesForExport(client.id, year, monthIndex);
         const mode = el.exportCycleModeSelect.value || "10";
         const cycles = getCyclesForMode(year, monthIndex, mode);
@@ -1724,7 +1745,7 @@
         const subtitle = `${getMonthLabel(year, monthIndex)} | ${cycleObj.label} | Rate: ₹${client.rate} | Fixed Fat: ${client.fixed_fat}`;
         printHtml =
           renderExportSummaryHtml(title, subtitle, calc.totals) +
-          renderShiftReportTableHtml(calc.rows, calc.totals, "No entries in this cycle.");
+          renderShiftReportTableHtml(calc.rows, calc.totals, "No entries in this cycle.", showRateFat);
       } else if (activeExportScope === "custom") {
         const monthEntries = await fetchMonthEntriesForExport(client.id, year, monthIndex);
         const daysInMonth = getDaysInMonth(year, monthIndex);
@@ -1740,7 +1761,12 @@
         const subtitle = `${getMonthLabel(year, monthIndex)} | Custom Days (${startDay}–${endDay}) | Rate: ₹${client.rate} | Fixed Fat: ${client.fixed_fat}`;
         printHtml =
           renderExportSummaryHtml(title, subtitle, calc.totals) +
-          renderShiftReportTableHtml(calc.rows, calc.totals, `No entries for days ${startDay}–${endDay}.`);
+          renderShiftReportTableHtml(
+            calc.rows,
+            calc.totals,
+            `No entries for days ${startDay}–${endDay}.`,
+            showRateFat
+          );
       } else if (activeExportScope === "monthly") {
         const monthEntries = await fetchMonthEntriesForExport(client.id, year, monthIndex);
         const daysInMonth = getDaysInMonth(year, monthIndex);
@@ -1784,7 +1810,8 @@
           renderShiftReportTableHtml(
             rowsToShow,
             monthCalc.totals,
-            `No shift entries recorded for ${getMonthLabel(year, monthIndex)}.`
+            `No shift entries recorded for ${getMonthLabel(year, monthIndex)}.`,
+            showRateFat
           );
       } else {
         const yearMap = await fetchYearEntriesForExport(client.id, year);
