@@ -1001,7 +1001,14 @@
     });
 
     el.exportPdfBtn.addEventListener("click", () => {
-      window.print();
+      el.columnsMenu.classList.add("hidden");
+      el.columnsBtn.setAttribute("aria-expanded", "false");
+      // Defer synchronous window.print() past the click paint frame to avoid INP blocking
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          window.print();
+        }, 50);
+      });
     });
 
     el.clearCycleBtn.addEventListener("click", clearCurrentCycleEntries);
