@@ -860,21 +860,6 @@ body {
   box-shadow: 0 0 0 3px rgba(0, 175, 186, 0.16);
 }
 
-.formula-note {
-  padding: 11px 14px;
-  border-radius: 12px;
-  background: var(--pantone-7710-light);
-  border: 1px solid var(--pantone-7710-border);
-  font-size: 0.8rem;
-  line-height: 1.5;
-  color: var(--pantone-7710-text);
-}
-
-.formula-expr {
-  font-weight: 700;
-  color: var(--text-main);
-}
-
 .modal-footer {
   display: flex;
   justify-content: flex-end;

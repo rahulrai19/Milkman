@@ -407,7 +407,6 @@
         <div class="client-card-badges">
           <span class="meta-chip">Rate: ₹${client.rate}</span>
           <span class="meta-chip">Fixed Fat: ${client.fixed_fat}</span>
-          <span class="meta-chip">Formula: W × F / ${client.fixed_fat}</span>
         </div>
         <div class="client-card-footer">
           <span>10-Day AM/PM Ledger</span>
