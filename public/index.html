@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MilkMan — Dairy Milk Weight, Fat &amp; Billing Report</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- =========================================================
+         VIEW 1: CLIENT DIRECTORY & MANAGEMENT
+         ========================================================= -->
+    <section id="clients-view" class="view">
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="brand-group">
+            <div class="brand-badge" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8 2h8" />
+                <path d="M9 2v2.789a4 4 0 0 1-.672 2.219l-.656.984A4 4 0 0 0 7 10.212V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.789a4 4 0 0 0-.672-2.219l-.656-.984A4 4 0 0 1 15 4.788V2" />
+                <path d="M7 15a6.472 6.472 0 0 1 5 0 6.47 6.47 0 0 0 5 0" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="brand-title">MilkMan Dairy Billing</h1>
+              <p class="brand-subtitle">Milk Weight, Fat Adjustment &amp; 10-Day Cycle Ledger</p>
+            </div>
+          </div>
+
+          <div class="topbar-actions">
+            <button id="load-demo-btn" type="button" class="btn btn-ghost" title="Load November 2026 Cycle 2 demo entries for Mukesh Kumar">
+              Load Demo Sheet
+            </button>
+            <button id="add-client-btn" type="button" class="btn btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              Add New Client
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="container clients-container">
+        <div class="clients-toolbar">
+          <div class="search-box">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              id="client-search-input"
+              type="search"
+              placeholder="Search client by name or ID..."
+              autocomplete="off"
+            />
+          </div>
+        </div>
+
+        <div id="clients-grid" class="clients-grid"></div>
+
+        <div id="clients-empty" class="empty-state hidden">
+          <div class="empty-icon">🥛</div>
+          <h2>No clients found</h2>
+          <p>Add a dairy farmer or supplier to start recording AM/PM milk weight and fat sheets.</p>
+          <button id="empty-add-client-btn" type="button" class="btn btn-primary">
+            + Add New Client
+          </button>
+        </div>
+      </main>
+    </section>
+
+    <!-- =========================================================
+         VIEW 2: MILK REPORT SHEET
+         ========================================================= -->
+    <section id="report-view" class="view hidden">
+      <header class="topbar report-topbar no-print">
+        <div class="topbar-inner">
+          <div class="report-client-bar">
+            <button id="back-to-clients-btn" type="button" class="icon-btn" title="Back to all clients" aria-label="Back to clients">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="19" y1="12" x2="5" y2="12" />
+                <polyline points="12 19 5 12 12 5" />
+              </svg>
+            </button>
+
+            <div class="client-header-info">
+              <div class="client-header-title-row">
+                <svg class="can-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 2h8" />
+                  <path d="M9 2v2.789a4 4 0 0 1-.672 2.219l-.656.984A4 4 0 0 0 7 10.212V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.789a4 4 0 0 0-.672-2.219l-.656-.984A4 4 0 0 1 15 4.788V2" />
+                </svg>
+                <span id="header-client-name" class="client-header-name"></span>
+                <button id="edit-active-client-btn" type="button" class="edit-inline-btn" title="Edit client rate / fixed fat">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                  </svg>
+                </button>
+              </div>
+              <div id="header-client-meta" class="client-header-meta"></div>
+            </div>
+          </div>
+
+          <div class="topbar-actions">
+            <div class="dropdown-wrap">
+              <button id="columns-btn" type="button" class="btn btn-outline" aria-expanded="false" aria-haspopup="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="4" y1="21" x2="4" y2="14" />
+                  <line x1="4" y1="10" x2="4" y2="3" />
+                  <line x1="12" y1="21" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12" y2="3" />
+                  <line x1="20" y1="21" x2="20" y2="16" />
+                  <line x1="20" y1="12" x2="20" y2="3" />
+                  <line x1="1" y1="14" x2="7" y2="14" />
+                  <line x1="9" y1="8" x2="15" y2="8" />
+                  <line x1="17" y1="16" x2="23" y2="16" />
+                </svg>
+                Columns
+              </button>
+              <div id="columns-menu" class="dropdown-menu hidden" role="menu">
+                <div class="dropdown-header">Visible Columns</div>
+                <label class="col-toggle-item"><input type="checkbox" data-col="day" checked /> DAY</label>
+                <label class="col-toggle-item"><input type="checkbox" data-col="shift" checked /> SHIFT</label>
+                <label class="col-toggle-item"><input type="checkbox" data-col="weight" checked /> WEIGHT</label>
+                <label class="col-toggle-item"><input type="checkbox" data-col="fat" checked /> FAT</label>
+                <label class="col-toggle-item"><input type="checkbox" data-col="inout" checked /> IN/OUT WT</label>
+                <label class="col-toggle-item"><input type="checkbox" data-col="final" checked /> FINAL WT</label>
+                <label class="col-toggle-item"><input type="checkbox" data-col="amount" checked /> AMOUNT (₹)</label>
+              </div>
+            </div>
+
+            <button id="export-pdf-btn" type="button" class="btn btn-primary">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Export PDF
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="container report-container">
+        <!-- Month Switcher & 10-Day Cycle Tabs -->
+        <div class="controls-row no-print">
+          <div class="pill-card month-switcher">
+            <button id="prev-month-btn" type="button" class="month-nav-btn" aria-label="Previous month">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+            <span id="current-month-label" class="month-label">November 2026</span>
+            <button id="next-month-btn" type="button" class="month-nav-btn" aria-label="Next month">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="pill-card cycle-tabs" role="tablist" aria-label="10-day billing cycles">
+            <button type="button" class="cycle-tab" data-cycle="1" role="tab">Cycle 1 (1–10)</button>
+            <button type="button" class="cycle-tab active" data-cycle="2" role="tab">Cycle 2 (11–20)</button>
+            <button type="button" class="cycle-tab" data-cycle="3" role="tab">Cycle 3 (21–End)</button>
+          </div>
+        </div>
+
+        <!-- 4 Summary Cards -->
+        <div class="summary-cards">
+          <div class="summary-card">
+            <div class="summary-label">TOTAL WEIGHT</div>
+            <div id="sum-total-weight" class="summary-value text-primary">0.00</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-label">IN/OUT WT</div>
+            <div id="sum-in-out-wt" class="summary-value text-primary">+0.00</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-label">FINAL WEIGHT</div>
+            <div id="sum-final-weight" class="summary-value text-primary">0.00</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-label">TOTAL AMOUNT</div>
+            <div id="sum-total-amount" class="summary-value text-primary">₹ 0.00</div>
+          </div>
+        </div>
+
+        <!-- Report Title Block -->
+        <div class="report-title-block">
+          <h2 id="report-main-title" class="report-main-title">MILK REPORT</h2>
+          <p id="report-subtitle" class="report-subtitle"></p>
+        </div>
+
+        <!-- Shift Table Card -->
+        <div class="table-card">
+          <div class="table-scroll">
+            <table class="report-table" id="report-table">
+              <thead>
+                <tr>
+                  <th data-col="day">DAY</th>
+                  <th data-col="shift">SHIFT</th>
+                  <th data-col="weight">WEIGHT</th>
+                  <th data-col="fat">FAT</th>
+                  <th data-col="inout">IN/OUT WT</th>
+                  <th data-col="final">FINAL WT</th>
+                  <th data-col="amount">AMOUNT (₹)</th>
+                </tr>
+              </thead>
+              <tbody id="report-tbody"></tbody>
+              <tfoot>
+                <tr class="total-row">
+                  <td data-col="day">TOTAL</td>
+                  <td data-col="shift">—</td>
+                  <td data-col="weight" id="foot-total-weight">0.00</td>
+                  <td data-col="fat">—</td>
+                  <td data-col="inout" id="foot-in-out-wt">+0.00</td>
+                  <td data-col="final" id="foot-final-weight">0.00</td>
+                  <td data-col="amount" id="foot-total-amount">₹ 0.00</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <div class="report-footer-actions no-print">
+          <button id="clear-cycle-btn" type="button" class="btn btn-text-danger">Clear Current Cycle Entries</button>
+        </div>
+      </main>
+    </section>
+  </div>
+
+  <!-- =========================================================
+       ADD / EDIT CLIENT MODAL
+       ========================================================= -->
+  <div id="client-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title">Add New Client</h2>
+        <button id="close-modal-btn" type="button" class="icon-btn" aria-label="Close modal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="client-form" class="modal-form">
+        <input type="hidden" id="client-id-field" />
+
+        <div class="form-field">
+          <label for="client-name-input">Client Name / ID</label>
+          <input
+            id="client-name-input"
+            type="text"
+            required
+            maxlength="120"
+            placeholder="e.g., 1.MUKESH KUMAR AURANGABAD"
+          />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="client-rate-input">Base Rate (₹ / unit)</label>
+            <input
+              id="client-rate-input"
+              type="number"
+              step="any"
+              min="0.01"
+              required
+              placeholder="e.g., 56"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="client-fat-input">Fixed Fat Benchmark</label>
+            <input
+              id="client-fat-input"
+              type="number"
+              step="any"
+              min="0.01"
+              required
+              placeholder="e.g., 60"
+            />
+          </div>
+        </div>
+
+        <div class="formula-note">
+          <strong>Calculation Formula:</strong> <code>Final Weight = Weight × Fat / Fixed Fat</code> (full precision in calculations, 2 decimals in display).
+        </div>
+
+        <div class="modal-footer">
+          <button id="cancel-modal-btn" type="button" class="btn btn-outline">Cancel</button>
+          <button id="save-client-btn" type="submit" class="btn btn-primary">Save Client</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
