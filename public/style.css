@@ -786,43 +786,47 @@ body {
 
 .modal-card {
   width: 100%;
-  max-width: 440px;
+  max-width: 460px;
   background: #ffffff;
-  border-radius: 18px;
+  border-radius: 20px;
   border: 1px solid var(--border-subtle);
   box-shadow: 0 24px 48px rgba(14, 36, 38, 0.22);
-  padding: 20px 22px;
+  padding: 24px;
 }
 
 .modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 18px;
 }
 
 .modal-header h2 {
   margin: 0;
-  font-size: 1.12rem;
+  font-size: 1.15rem;
   font-weight: 800;
+  color: var(--text-main);
 }
 
 .modal-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .form-row-2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
 }
 
 .form-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .form-field label {
@@ -832,36 +836,50 @@ body {
 }
 
 .form-field input {
-  padding: 10px 12px;
-  border-radius: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 12px;
   border: 1px solid var(--border-strong);
-  background: var(--bg-page);
+  background: #f8fdfe;
   font-family: inherit;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
+  font-weight: 500;
   color: var(--text-main);
   outline: none;
+  transition: all 0.15s ease;
+}
+
+.form-field input::placeholder {
+  color: var(--text-soft);
 }
 
 .form-field input:focus {
   background: #ffffff;
   border-color: var(--pantone-7710);
-  box-shadow: 0 0 0 3px rgba(0, 175, 186, 0.15);
+  box-shadow: 0 0 0 3px rgba(0, 175, 186, 0.16);
 }
 
 .formula-note {
-  padding: 9px 12px;
-  border-radius: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
   background: var(--pantone-7710-light);
   border: 1px solid var(--pantone-7710-border);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
   color: var(--pantone-7710-text);
+}
+
+.formula-expr {
+  font-weight: 700;
+  color: var(--text-main);
 }
 
 .modal-footer {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 6px;
+  padding-top: 4px;
 }
 
 /* =========================================================
