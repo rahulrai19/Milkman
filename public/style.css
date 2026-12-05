@@ -836,6 +836,84 @@ body {
   font-weight: 600;
 }
 
+.th-amount-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.th-edit-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--pantone-7710-border);
+  background: #ffffff;
+  color: var(--pantone-7710-text);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.th-edit-btn:hover {
+  background: var(--pantone-7710-light);
+}
+
+.th-edit-btn.active {
+  background: var(--pantone-7710);
+  border-color: var(--pantone-7710);
+  color: #ffffff;
+}
+
+.amount-cell-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.row-edit-trigger {
+  display: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--pantone-7710-border);
+  background: #ffffff;
+  color: var(--pantone-7710-text);
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.row-edit-trigger.active {
+  background: var(--pantone-7710);
+  border-color: var(--pantone-7710);
+  color: #ffffff;
+}
+
+.override-input {
+  width: 82px;
+}
+
+.override-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.78;
+}
+
+.override-input.is-overridden {
+  border-color: var(--pantone-7710);
+  background: #ffffff;
+  color: var(--pantone-7710-text);
+}
+
+.override-dot {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--pantone-7710);
+}
+
 .total-row {
   background: linear-gradient(90deg, var(--pantone-7710-deep), var(--pantone-7710));
   color: #ffffff;
@@ -914,7 +992,9 @@ body {
 }
 
 .table-card.view-block .report-table tbody td[data-col="weight"],
-.table-card.view-block .report-table tbody td[data-col="fat"] {
+.table-card.view-block .report-table tbody td[data-col="fat"],
+.table-card.view-block .report-table tbody td[data-col="rate"],
+.table-card.view-block .report-table tbody td[data-col="fixed_fat"] {
   grid-column: span 3;
   display: flex;
   flex-direction: column;
@@ -922,7 +1002,9 @@ body {
 }
 
 .table-card.view-block .report-table tbody td[data-col="weight"]::before,
-.table-card.view-block .report-table tbody td[data-col="fat"]::before {
+.table-card.view-block .report-table tbody td[data-col="fat"]::before,
+.table-card.view-block .report-table tbody td[data-col="rate"]::before,
+.table-card.view-block .report-table tbody td[data-col="fixed_fat"]::before {
   content: attr(data-label);
   font-size: 0.68rem;
   font-weight: 700;
@@ -930,6 +1012,10 @@ body {
   letter-spacing: 0.04em;
   color: var(--text-muted);
   padding-left: 4px;
+}
+
+.table-card.view-block .row-edit-trigger {
+  display: inline-grid;
 }
 
 .table-card.view-block .num-input {
@@ -987,7 +1073,9 @@ body {
 }
 
 .table-card.view-block .report-table tfoot td[data-col="shift"],
-.table-card.view-block .report-table tfoot td[data-col="fat"] {
+.table-card.view-block .report-table tfoot td[data-col="fat"],
+.table-card.view-block .report-table tfoot td[data-col="rate"],
+.table-card.view-block .report-table tfoot td[data-col="fixed_fat"] {
   display: none;
 }
 
@@ -1459,7 +1547,10 @@ body {
     print-color-adjust: exact;
   }
 
-  .no-print {
+  .no-print,
+  .th-edit-btn,
+  .row-edit-trigger,
+  .override-dot {
     display: none !important;
   }
 

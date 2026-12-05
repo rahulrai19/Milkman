@@ -79,6 +79,8 @@ class StoredShiftValue(BaseModel):
 
     weight: str = ""
     fat: str = ""
+    rate: str = ""
+    fixed_fat: str = ""
 
 
 class MonthEntriesPayload(BaseModel):
@@ -110,6 +112,8 @@ class ShiftEntryInput(BaseModel):
     shift: Literal["AM", "PM"]
     weight: Optional[float] = Field(default=None, ge=0)
     fat: Optional[float] = Field(default=None, ge=0)
+    rate: Optional[float] = Field(default=None, gt=0)
+    fixed_fat: Optional[float] = Field(default=None, gt=0)
 
 
 class CalculateCycleRequest(BaseModel):
@@ -128,6 +132,8 @@ class ShiftEntryResult(BaseModel):
     shift: Literal["AM", "PM"]
     weight: Optional[float]
     fat: Optional[float]
+    rate: float
+    fixed_fat: float
     in_out_wt: Optional[float]
     final_wt: Optional[float]
     amount: Optional[float]
@@ -183,6 +189,33 @@ def _default_seed_clients() -> list[ClientOut]:
             created_at=now,
         ),
     ]
+
+
+def _clean_shifts(shifts: dict[str, StoredShiftValue]) -> dict[str, StoredShiftValue]:
+    """Keep shift entries that have at least one non-empty input value."""
+    return {
+        k: StoredShiftValue(
+            weight=(v.weight or "").strip(),
+            fat=(v.fat or "").strip(),
+            rate=(v.rate or "").strip(),
+            fixed_fat=(v.fixed_fat or "").strip(),
+        )
+        for k, v in shifts.items()
+        if any((val or "").strip() != "" for val in (v.weight, v.fat, v.rate, v.fixed_fat))
+    }
+
+
+def _parse_raw_shifts(raw_shifts: dict[str, Any]) -> dict[str, StoredShiftValue]:
+    """Normalize stored MongoDB shift dictionaries into StoredShiftValue models."""
+    return {
+        k: StoredShiftValue(
+            weight=str(v.get("weight", "")),
+            fat=str(v.get("fat", "")),
+            rate=str(v.get("rate", "")),
+            fixed_fat=str(v.get("fixed_fat", "")),
+        )
+        for k, v in raw_shifts.items()
+    }
 
 
 class DairyRepository(ABC):
@@ -280,11 +313,7 @@ class InMemoryDairyRepository(DairyRepository):
     def save_entries(
         self, client_id: str, month_key: str, shifts: dict[str, StoredShiftValue]
     ) -> dict[str, StoredShiftValue]:
-        cleaned = {
-            k: v
-            for k, v in shifts.items()
-            if (v.weight or "").strip() != "" or (v.fat or "").strip() != ""
-        }
+        cleaned = _clean_shifts(shifts)
         self._entries[(client_id, month_key)] = cleaned
         return cleaned
 
@@ -425,13 +454,7 @@ class MongoDairyRepository(DairyRepository):
                 {"_id": 0, "shifts": 1},
             )
             raw_shifts = doc.get("shifts", {}) if doc else {}
-            return {
-                k: StoredShiftValue(
-                    weight=str(v.get("weight", "")),
-                    fat=str(v.get("fat", "")),
-                )
-                for k, v in raw_shifts.items()
-            }
+            return _parse_raw_shifts(raw_shifts)
         except PyMongoError as exc:
             raise HTTPException(status_code=503, detail=f"MongoDB error: {exc}") from exc
 
@@ -439,11 +462,7 @@ class MongoDairyRepository(DairyRepository):
         self, client_id: str, month_key: str, shifts: dict[str, StoredShiftValue]
     ) -> dict[str, StoredShiftValue]:
         self._ensure_initialized()
-        cleaned = {
-            k: v
-            for k, v in shifts.items()
-            if (v.weight or "").strip() != "" or (v.fat or "").strip() != ""
-        }
+        cleaned = _clean_shifts(shifts)
         try:
             if not cleaned:
                 self._entries.delete_one({"client_id": client_id, "month_key": month_key})
@@ -480,13 +499,7 @@ class MongoDairyRepository(DairyRepository):
                 if not month_key:
                     continue
                 raw_shifts = doc.get("shifts", {})
-                result[month_key] = {
-                    k: StoredShiftValue(
-                        weight=str(v.get("weight", "")),
-                        fat=str(v.get("fat", "")),
-                    )
-                    for k, v in raw_shifts.items()
-                }
+                result[month_key] = _parse_raw_shifts(raw_shifts)
             return result
         except PyMongoError as exc:
             raise HTTPException(status_code=503, detail=f"MongoDB error: {exc}") from exc
@@ -517,8 +530,8 @@ def calculate_cycle_metrics(payload: CalculateCycleRequest) -> CalculateCycleRes
         amount    = final_wt * rate
     """
 
-    rate_d = Decimal(str(payload.rate))
-    fixed_fat_d = Decimal(str(payload.fixed_fat))
+    default_rate_d = Decimal(str(payload.rate))
+    default_fixed_fat_d = Decimal(str(payload.fixed_fat))
 
     total_weight_exact = Decimal("0")
     total_in_out_exact = Decimal("0")
@@ -528,9 +541,18 @@ def calculate_cycle_metrics(payload: CalculateCycleRequest) -> CalculateCycleRes
     rows: list[ShiftEntryResult] = []
 
     for entry in payload.entries:
+        effective_rate = entry.rate if entry.rate is not None else payload.rate
+        effective_fixed_fat = entry.fixed_fat if entry.fixed_fat is not None else payload.fixed_fat
+
         if entry.weight is not None and entry.fat is not None:
             weight_d = Decimal(str(entry.weight))
             fat_d = Decimal(str(entry.fat))
+            rate_d = Decimal(str(effective_rate)) if entry.rate is not None else default_rate_d
+            fixed_fat_d = (
+                Decimal(str(effective_fixed_fat))
+                if entry.fixed_fat is not None
+                else default_fixed_fat_d
+            )
 
             final_exact = (weight_d * fat_d) / fixed_fat_d
             in_out_exact = final_exact - weight_d
@@ -548,6 +570,8 @@ def calculate_cycle_metrics(payload: CalculateCycleRequest) -> CalculateCycleRes
                     shift=entry.shift,
                     weight=entry.weight,
                     fat=entry.fat,
+                    rate=effective_rate,
+                    fixed_fat=effective_fixed_fat,
                     in_out_wt=float(in_out_exact),
                     final_wt=float(final_exact),
                     amount=float(amount_exact),
@@ -560,6 +584,8 @@ def calculate_cycle_metrics(payload: CalculateCycleRequest) -> CalculateCycleRes
                     shift=entry.shift,
                     weight=entry.weight,
                     fat=entry.fat,
+                    rate=effective_rate,
+                    fixed_fat=effective_fixed_fat,
                     in_out_wt=None,
                     final_wt=None,
                     amount=None,

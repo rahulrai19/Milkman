@@ -21,6 +21,8 @@
     inout: true,
     final: true,
     amount: true,
+    rate: false,
+    fixed_fat: false,
   };
 
   const DEFAULT_CLIENTS = [
@@ -114,6 +116,7 @@
 
     columnsBtn: document.getElementById("columns-btn"),
     columnsMenu: document.getElementById("columns-menu"),
+    toggleRateColsBtn: document.getElementById("toggle-rate-cols-btn"),
     exportPdfBtn: document.getElementById("export-pdf-btn"),
 
     prevMonthBtn: document.getElementById("prev-month-btn"),
@@ -202,7 +205,7 @@
     try {
       const rawCols = localStorage.getItem(STORAGE_KEYS.columns);
       if (rawCols) {
-        state.columns = { ...DEFAULT_COLUMNS, ...JSON.parse(rawCols) };
+        state.columns = { ...DEFAULT_COLUMNS, ...JSON.parse(rawCols), rate: false, fixed_fat: false };
       }
     } catch {
       state.columns = { ...DEFAULT_COLUMNS };
@@ -357,6 +360,11 @@
     const parsed = Number(trimmed);
     if (!Number.isFinite(parsed) || parsed < 0) return null;
     return parsed;
+  }
+
+  function parsePositiveNumber(raw) {
+    const parsed = parseNullableNumber(raw);
+    return parsed !== null && parsed > 0 ? parsed : null;
   }
 
   // -------------------------------------------------------------------------
@@ -734,7 +742,9 @@
     for (let day = cycleRange.start; day <= cycleRange.end; day++) {
       for (const shift of ["AM", "PM"]) {
         const shiftKey = `${day}-${shift}`;
-        const stored = monthEntries[shiftKey] || { weight: "", fat: "" };
+        const stored = monthEntries[shiftKey] || { weight: "", fat: "", rate: "", fixed_fat: "" };
+        const hasCustomRate = String(stored.rate ?? "").trim() !== "";
+        const hasCustomFat = String(stored.fixed_fat ?? "").trim() !== "";
 
         const tr = document.createElement("tr");
         tr.dataset.shiftKey = shiftKey;
@@ -770,16 +780,69 @@
           </td>
           <td class="calc-cell inout-cell calc-empty" data-col="inout" data-label="In/Out">—</td>
           <td class="calc-cell final-cell calc-empty" data-col="final" data-label="Final Wt">—</td>
-          <td class="calc-cell amount-cell calc-empty" data-col="amount" data-label="Amount">—</td>
+          <td class="calc-cell amount-cell calc-empty" data-col="amount" data-label="Amount">
+            <span class="amount-cell-wrap">
+              <span class="amount-value">—</span>
+              <button
+                type="button"
+                class="row-edit-trigger"
+                title="Edit Rate &amp; Fixed Fat"
+                aria-label="Edit Rate and Fixed Fat"
+              >
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                </svg>
+              </button>
+            </span>
+          </td>
+          <td data-col="rate" data-label="Rate (₹)">
+            <input
+              type="number"
+              step="any"
+              min="0.01"
+              inputmode="decimal"
+              class="num-input override-input rate-input${hasCustomRate ? " is-overridden" : ""}"
+              placeholder="${client.rate}"
+              aria-label="Day ${day} ${shift} Rate"
+            />
+          </td>
+          <td data-col="fixed_fat" data-label="Fixed Fat">
+            <input
+              type="number"
+              step="any"
+              min="0.01"
+              inputmode="decimal"
+              class="num-input override-input fixed-fat-input${hasCustomFat ? " is-overridden" : ""}"
+              placeholder="${client.fixed_fat}"
+              aria-label="Day ${day} ${shift} Fixed Fat"
+            />
+          </td>
         `;
 
         const weightInput = tr.querySelector(".weight-input");
         const fatInput = tr.querySelector(".fat-input");
+        const rateInput = tr.querySelector(".rate-input");
+        const fixedFatInput = tr.querySelector(".fixed-fat-input");
+        const rowEditBtn = tr.querySelector(".row-edit-trigger");
+
         weightInput.value = stored.weight ?? "";
         fatInput.value = stored.fat ?? "";
+        rateInput.value = stored.rate ?? "";
+        fixedFatInput.value = stored.fixed_fat ?? "";
 
-        weightInput.addEventListener("input", () => handleShiftInputChange(day, shift, weightInput, fatInput));
-        fatInput.addEventListener("input", () => handleShiftInputChange(day, shift, weightInput, fatInput));
+        const onShiftEdit = () =>
+          handleShiftInputChange(day, shift, weightInput, fatInput, rateInput, fixedFatInput);
+
+        weightInput.addEventListener("input", onShiftEdit);
+        fatInput.addEventListener("input", onShiftEdit);
+        rateInput.addEventListener("input", onShiftEdit);
+        fixedFatInput.addEventListener("input", onShiftEdit);
+
+        rowEditBtn.addEventListener("click", (evt) => {
+          evt.stopPropagation();
+          toggleRateFatEditColumns();
+        });
 
         weightInput.addEventListener("keydown", (evt) => {
           if (evt.key === "Enter") {
@@ -790,6 +853,33 @@
         });
 
         fatInput.addEventListener("keydown", (evt) => {
+          if (evt.key === "Enter") {
+            evt.preventDefault();
+            if (state.columns.rate) {
+              rateInput.focus();
+              rateInput.select();
+              return;
+            }
+            const nextRow = tr.nextElementSibling;
+            if (nextRow) {
+              const nextWeight = nextRow.querySelector(".weight-input");
+              if (nextWeight) {
+                nextWeight.focus();
+                nextWeight.select();
+              }
+            }
+          }
+        });
+
+        rateInput.addEventListener("keydown", (evt) => {
+          if (evt.key === "Enter") {
+            evt.preventDefault();
+            fixedFatInput.focus();
+            fixedFatInput.select();
+          }
+        });
+
+        fixedFatInput.addEventListener("keydown", (evt) => {
           if (evt.key === "Enter") {
             evt.preventDefault();
             const nextRow = tr.nextElementSibling;
@@ -811,7 +901,7 @@
     applyColumnVisibility();
   }
 
-  function handleShiftInputChange(day, shift, weightInput, fatInput) {
+  function handleShiftInputChange(day, shift, weightInput, fatInput, rateInput, fixedFatInput) {
     const client = getActiveClient();
     if (!client) return;
 
@@ -819,11 +909,26 @@
     const monthEntries = getClientMonthEntries(client.id, state.selectedYear, state.selectedMonth);
     const weightVal = weightInput.value;
     const fatVal = fatInput.value;
+    const rateVal = rateInput.value;
+    const fixedFatVal = fixedFatInput.value;
 
-    if (weightVal.trim() === "" && fatVal.trim() === "") {
+    rateInput.classList.toggle("is-overridden", rateVal.trim() !== "");
+    fixedFatInput.classList.toggle("is-overridden", fixedFatVal.trim() !== "");
+
+    if (
+      weightVal.trim() === "" &&
+      fatVal.trim() === "" &&
+      rateVal.trim() === "" &&
+      fixedFatVal.trim() === ""
+    ) {
       delete monthEntries[shiftKey];
     } else {
-      monthEntries[shiftKey] = { weight: weightVal, fat: fatVal };
+      monthEntries[shiftKey] = {
+        weight: weightVal,
+        fat: fatVal,
+        rate: rateVal,
+        fixed_fat: fixedFatVal,
+      };
     }
 
     saveEntriesToLocal();
@@ -848,6 +953,8 @@
           shift,
           weight: parseNullableNumber(stored.weight),
           fat: parseNullableNumber(stored.fat),
+          rate: parsePositiveNumber(stored.rate),
+          fixed_fat: parsePositiveNumber(stored.fixed_fat),
         });
       }
     }
@@ -862,10 +969,17 @@
     let completedShifts = 0;
 
     const rows = entries.map((entry) => {
-      if (entry.weight !== null && entry.fat !== null && client.fixed_fat > 0) {
-        const finalExact = (entry.weight * entry.fat) / client.fixed_fat;
+      const effectiveRate =
+        entry.rate !== null && entry.rate !== undefined ? entry.rate : client.rate;
+      const effectiveFixedFat =
+        entry.fixed_fat !== null && entry.fixed_fat !== undefined
+          ? entry.fixed_fat
+          : client.fixed_fat;
+
+      if (entry.weight !== null && entry.fat !== null && effectiveFixedFat > 0) {
+        const finalExact = (entry.weight * entry.fat) / effectiveFixedFat;
         const inOutExact = finalExact - entry.weight;
-        const amountExact = finalExact * client.rate;
+        const amountExact = finalExact * effectiveRate;
 
         totalWeightExact += entry.weight;
         totalInOutExact += inOutExact;
@@ -875,6 +989,8 @@
 
         return {
           ...entry,
+          rate: effectiveRate,
+          fixed_fat: effectiveFixedFat,
           in_out_wt: inOutExact,
           final_wt: finalExact,
           amount: amountExact,
@@ -882,6 +998,8 @@
       }
       return {
         ...entry,
+        rate: effectiveRate,
+        fixed_fat: effectiveFixedFat,
         in_out_wt: null,
         final_wt: null,
         amount: null,
@@ -901,6 +1019,7 @@
   }
 
   function applyCalculationResults(result) {
+    const client = getActiveClient();
     const rowMap = new Map();
     for (const r of result.rows) {
       rowMap.set(`${r.day}-${r.shift}`, r);
@@ -912,6 +1031,7 @@
       const inoutCell = tr.querySelector(".inout-cell");
       const finalCell = tr.querySelector(".final-cell");
       const amountCell = tr.querySelector(".amount-cell");
+      const amountValEl = tr.querySelector(".amount-value");
 
       if (!r || r.in_out_wt === null || r.final_wt === null || r.amount === null) {
         inoutCell.textContent = "—";
@@ -920,7 +1040,8 @@
         finalCell.textContent = "—";
         finalCell.className = "calc-cell final-cell calc-empty";
 
-        amountCell.textContent = "—";
+        amountValEl.textContent = "—";
+        amountValEl.removeAttribute("title");
         amountCell.className = "calc-cell amount-cell calc-empty";
       } else {
         const inoutFormatted = formatSigned(r.in_out_wt);
@@ -931,7 +1052,14 @@
         finalCell.textContent = formatDisplay(r.final_wt);
         finalCell.className = "calc-cell final-cell text-primary";
 
-        amountCell.textContent = formatCurrency(r.amount);
+        const isCustomRateOrFat =
+          client && (r.rate !== client.rate || r.fixed_fat !== client.fixed_fat);
+        amountValEl.textContent = `${formatCurrency(r.amount)}${isCustomRateOrFat ? " *" : ""}`;
+        if (isCustomRateOrFat) {
+          amountValEl.title = `Custom Rate: ₹${r.rate} | Fixed Fat: ${r.fixed_fat}`;
+        } else {
+          amountValEl.removeAttribute("title");
+        }
         amountCell.className = "calc-cell amount-cell text-primary";
       }
     }
@@ -1022,6 +1150,22 @@
         cell.classList.toggle("hidden", !visible);
       });
     }
+
+    const rateColsActive = Boolean(state.columns.rate || state.columns.fixed_fat);
+    if (el.toggleRateColsBtn) {
+      el.toggleRateColsBtn.classList.toggle("active", rateColsActive);
+      el.toggleRateColsBtn.setAttribute("aria-pressed", String(rateColsActive));
+    }
+    el.reportTbody.querySelectorAll(".row-edit-trigger").forEach((btn) => {
+      btn.classList.toggle("active", rateColsActive);
+    });
+  }
+
+  function toggleRateFatEditColumns() {
+    const nextVisible = !(state.columns.rate && state.columns.fixed_fat);
+    state.columns.rate = nextVisible;
+    state.columns.fixed_fat = nextVisible;
+    applyColumnVisibility();
   }
 
   // -------------------------------------------------------------------------
@@ -1181,6 +1325,13 @@
         applyColumnVisibility();
       }
     });
+
+    if (el.toggleRateColsBtn) {
+      el.toggleRateColsBtn.addEventListener("click", (evt) => {
+        evt.stopPropagation();
+        toggleRateFatEditColumns();
+      });
+    }
 
     document.addEventListener("click", (evt) => {
       if (!el.columnsMenu.classList.contains("hidden") && !evt.target.closest(".dropdown-wrap")) {
@@ -1347,6 +1498,8 @@
           shift,
           weight: parseNullableNumber(stored.weight),
           fat: parseNullableNumber(stored.fat),
+          rate: parsePositiveNumber(stored.rate),
+          fixed_fat: parsePositiveNumber(stored.fixed_fat),
         });
       }
     }
@@ -1405,7 +1558,19 @@
   }
 
   function renderShiftReportTableHtml(rows, totals, emptyMessage) {
-    const col = state.columns;
+    const client = getActiveClient();
+    const hasRowOverrides =
+      client &&
+      rows.some(
+        (r) =>
+          (r.rate !== undefined && r.rate !== client.rate) ||
+          (r.fixed_fat !== undefined && r.fixed_fat !== client.fixed_fat)
+      );
+    const col = {
+      ...state.columns,
+      rate: Boolean(state.columns.rate || hasRowOverrides),
+      fixed_fat: Boolean(state.columns.fixed_fat || hasRowOverrides),
+    };
     const th = (key, label) => (col[key] ? `<th>${label}</th>` : "");
     const visibleColCount = Object.values(col).filter(Boolean).length || 1;
 
@@ -1431,6 +1596,8 @@
                   ${col.inout ? `<td class="calc-cell ${inoutCls}">${inoutText}</td>` : ""}
                   ${col.final ? `<td class="calc-cell ${hasCalc ? "text-primary" : "calc-empty"}">${hasCalc ? formatDisplay(r.final_wt) : "—"}</td>` : ""}
                   ${col.amount ? `<td class="calc-cell ${hasCalc ? "text-primary" : "calc-empty"}">${hasCalc ? formatCurrency(r.amount) : "—"}</td>` : ""}
+                  ${col.rate ? `<td>₹${r.rate ?? client?.rate ?? ""}</td>` : ""}
+                  ${col.fixed_fat ? `<td>${r.fixed_fat ?? client?.fixed_fat ?? ""}</td>` : ""}
                 </tr>
               `;
             })
@@ -1450,6 +1617,8 @@
               ${th("inout", "IN/OUT WT")}
               ${th("final", "FINAL WT")}
               ${th("amount", "AMOUNT (₹)")}
+              ${th("rate", "RATE (₹)")}
+              ${th("fixed_fat", "FIXED FAT")}
             </tr>
           </thead>
           <tbody>${bodyRowsHtml}</tbody>
@@ -1462,6 +1631,8 @@
               ${col.inout ? `<td>${totalInOut}</td>` : ""}
               ${col.final ? `<td>${formatDisplay(totals.final_weight)}</td>` : ""}
               ${col.amount ? `<td>${formatCurrency(totals.total_amount)}</td>` : ""}
+              ${col.rate ? `<td>—</td>` : ""}
+              ${col.fixed_fat ? `<td>—</td>` : ""}
             </tr>
           </tfoot>
         </table>

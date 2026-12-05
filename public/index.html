@@ -135,6 +135,8 @@
                 <label class="col-toggle-item"><input type="checkbox" data-col="inout" checked /> IN/OUT WT</label>
                 <label class="col-toggle-item"><input type="checkbox" data-col="final" checked /> FINAL WT</label>
                 <label class="col-toggle-item"><input type="checkbox" data-col="amount" checked /> AMOUNT (₹)</label>
+                <label class="col-toggle-item"><input type="checkbox" data-col="rate" /> RATE (₹)</label>
+                <label class="col-toggle-item"><input type="checkbox" data-col="fixed_fat" /> FIXED FAT</label>
               </div>
             </div>
 
@@ -246,7 +248,26 @@
                   <th data-col="fat">FAT</th>
                   <th data-col="inout">IN/OUT WT</th>
                   <th data-col="final">FINAL WT</th>
-                  <th data-col="amount">AMOUNT (₹)</th>
+                  <th data-col="amount">
+                    <span class="th-amount-wrap">
+                      <span>AMOUNT (₹)</span>
+                      <button
+                        id="toggle-rate-cols-btn"
+                        type="button"
+                        class="th-edit-btn"
+                        title="Edit Rate &amp; Fixed Fat per day"
+                        aria-label="Edit Rate and Fixed Fat columns"
+                        aria-pressed="false"
+                      >
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M12 20h9" />
+                          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                        </svg>
+                      </button>
+                    </span>
+                  </th>
+                  <th data-col="rate" class="hidden">RATE (₹)</th>
+                  <th data-col="fixed_fat" class="hidden">FIXED FAT</th>
                 </tr>
               </thead>
               <tbody id="report-tbody"></tbody>
@@ -259,6 +280,8 @@
                   <td data-col="inout" data-label="In/Out Wt" id="foot-in-out-wt">+0.00</td>
                   <td data-col="final" data-label="Final Weight" id="foot-final-weight">0.00</td>
                   <td data-col="amount" data-label="Total Amount" id="foot-total-amount">₹ 0.00</td>
+                  <td data-col="rate" class="hidden">—</td>
+                  <td data-col="fixed_fat" class="hidden">—</td>
                 </tr>
               </tfoot>
             </table>
