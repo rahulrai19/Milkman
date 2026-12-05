@@ -902,9 +902,21 @@ body {
   }
 }
 
+@page {
+  size: A4 portrait;
+  margin: 8mm;
+}
+
 @media print {
+  html,
   body {
+    width: 100%;
+    height: auto;
+    margin: 0;
+    padding: 0;
     background: #ffffff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .no-print {
@@ -912,27 +924,103 @@ body {
   }
 
   .app-shell {
+    min-height: 0;
     padding-bottom: 0;
   }
 
   .container {
+    width: 100%;
     max-width: 100%;
+    margin: 0;
     padding: 0;
   }
 
   .summary-cards {
-    justify-content: center;
-    margin-bottom: 12px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 8px;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   .summary-card {
+    flex: none;
+    min-width: 0;
+    padding: 7px 10px;
+    border-radius: 10px;
     box-shadow: none;
     border: 1px solid #cbd5e1;
   }
 
+  .summary-label {
+    font-size: 8.5px;
+  }
+
+  .summary-value {
+    font-size: 13px;
+  }
+
+  .report-title-block {
+    margin: 2px 0 8px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .report-main-title {
+    font-size: 15px;
+  }
+
+  .report-subtitle {
+    font-size: 10.5px;
+    margin-top: 2px;
+  }
+
   .table-card {
+    border-radius: 10px;
     box-shadow: none;
     border: 1px solid #cbd5e1;
+    overflow: visible;
+  }
+
+  .table-scroll {
+    overflow: visible;
+  }
+
+  .report-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: auto;
+  }
+
+  .report-table thead th {
+    padding: 6px 8px;
+    font-size: 9.5px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .report-table tbody td {
+    padding: 4px 8px;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+
+  .report-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .day-cell {
+    width: 36px;
+  }
+
+  .shift-badge {
+    min-width: 28px;
+    padding: 1px 7px;
+    font-size: 9.5px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .num-input {
@@ -940,7 +1028,8 @@ body {
     background: transparent;
     box-shadow: none;
     padding: 0;
-    width: auto;
+    width: 58px;
+    font-size: 11px;
     text-align: left;
   }
 
@@ -949,8 +1038,8 @@ body {
     print-color-adjust: exact;
   }
 
-  .shift-badge {
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+  .total-row td {
+    padding: 7px 8px;
+    font-size: 11px;
   }
 }
