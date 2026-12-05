@@ -95,6 +95,14 @@ class MonthEntriesResponse(BaseModel):
     shifts: dict[str, StoredShiftValue] = Field(default_factory=dict)
 
 
+class YearEntriesResponse(BaseModel):
+    """Response returned when fetching all monthly shift entries for a year."""
+
+    client_id: str
+    year: int
+    months: dict[str, dict[str, StoredShiftValue]] = Field(default_factory=dict)
+
+
 class ShiftEntryInput(BaseModel):
     """Single AM/PM dairy shift entry for a given day of the month."""
 
@@ -208,6 +216,12 @@ class DairyRepository(ABC):
     ) -> dict[str, StoredShiftValue]:
         raise NotImplementedError
 
+    @abstractmethod
+    def get_year_entries(
+        self, client_id: str, year: int
+    ) -> dict[str, dict[str, StoredShiftValue]]:
+        raise NotImplementedError
+
 
 class InMemoryDairyRepository(DairyRepository):
     """In-memory store used when MONGODB_URI is not configured."""
@@ -273,6 +287,16 @@ class InMemoryDairyRepository(DairyRepository):
         }
         self._entries[(client_id, month_key)] = cleaned
         return cleaned
+
+    def get_year_entries(
+        self, client_id: str, year: int
+    ) -> dict[str, dict[str, StoredShiftValue]]:
+        prefix = f"{year}-"
+        return {
+            month_key: shifts
+            for (cid, month_key), shifts in self._entries.items()
+            if cid == client_id and month_key.startswith(prefix)
+        }
 
 
 class MongoDairyRepository(DairyRepository):
@@ -441,6 +465,32 @@ class MongoDairyRepository(DairyRepository):
         except PyMongoError as exc:
             raise HTTPException(status_code=503, detail=f"MongoDB error: {exc}") from exc
 
+    def get_year_entries(
+        self, client_id: str, year: int
+    ) -> dict[str, dict[str, StoredShiftValue]]:
+        self._ensure_initialized()
+        try:
+            docs = self._entries.find(
+                {"client_id": client_id, "month_key": {"$regex": f"^{year}-"}},
+                {"_id": 0, "month_key": 1, "shifts": 1},
+            )
+            result: dict[str, dict[str, StoredShiftValue]] = {}
+            for doc in docs:
+                month_key = doc.get("month_key")
+                if not month_key:
+                    continue
+                raw_shifts = doc.get("shifts", {})
+                result[month_key] = {
+                    k: StoredShiftValue(
+                        weight=str(v.get("weight", "")),
+                        fat=str(v.get("fat", "")),
+                    )
+                    for k, v in raw_shifts.items()
+                }
+            return result
+        except PyMongoError as exc:
+            raise HTTPException(status_code=503, detail=f"MongoDB error: {exc}") from exc
+
 
 def build_repository() -> DairyRepository:
     mongodb_uri = os.environ.get("MONGODB_URI", "").strip()
@@ -590,6 +640,16 @@ def update_client(client_id: str, payload: ClientUpdate) -> ClientOut:
 def delete_client(client_id: str) -> None:
     """Delete a client and its stored shift entries."""
     dairy_repo.delete_client(client_id)
+
+
+@app.get("/api/entries/{client_id}/year/{year}", response_model=YearEntriesResponse)
+def get_year_entries(
+    client_id: str,
+    year: int = ApiPath(..., ge=1900, le=2100, description="4-digit year"),
+) -> YearEntriesResponse:
+    """Fetch all monthly AM/PM shift entries for a client in a given year."""
+    months = dairy_repo.get_year_entries(client_id, year)
+    return YearEntriesResponse(client_id=client_id, year=year, months=months)
 
 
 @app.get("/api/entries/{client_id}/{month_key}", response_model=MonthEntriesResponse)

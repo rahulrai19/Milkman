@@ -5,6 +5,7 @@
     clients: "milkman_clients_v1",
     entries: "milkman_entries_v1",
     columns: "milkman_columns_v1",
+    cyclePrefs: "milkman_cycle_prefs_v1",
   };
 
   const MONTH_NAMES = [
@@ -82,7 +83,11 @@
     activeClientId: null,
     selectedYear: now.getFullYear(),
     selectedMonth: now.getMonth(), // 0-indexed
-    selectedCycle: 2, // 1, 2, or 3
+    cycleMode: "10", // "7" | "10" | "15" | "monthly" | "custom"
+    reportViewMode: "column", // "column" | "block"
+    selectedCycle: 2,
+    customStartDay: 1,
+    customEndDay: 10,
     searchQuery: "",
     calcDebounceTimer: null,
     calcAbortController: null,
@@ -114,7 +119,11 @@
     prevMonthBtn: document.getElementById("prev-month-btn"),
     nextMonthBtn: document.getElementById("next-month-btn"),
     currentMonthLabel: document.getElementById("current-month-label"),
-    cycleTabs: document.querySelectorAll(".cycle-tab"),
+    cycleModeSelect: document.getElementById("cycle-mode-select"),
+    cycleTabsBar: document.getElementById("cycle-tabs-bar"),
+    customRangeBar: document.getElementById("custom-range-bar"),
+    customStartDay: document.getElementById("custom-start-day"),
+    customEndDay: document.getElementById("custom-end-day"),
 
     sumTotalWeight: document.getElementById("sum-total-weight"),
     sumInOutWt: document.getElementById("sum-in-out-wt"),
@@ -123,8 +132,11 @@
 
     reportMainTitle: document.getElementById("report-main-title"),
     reportSubtitle: document.getElementById("report-subtitle"),
+    reportTableCard: document.getElementById("report-table-card"),
     reportTable: document.getElementById("report-table"),
     reportTbody: document.getElementById("report-tbody"),
+    viewColumnBtn: document.getElementById("view-column-btn"),
+    viewBlockBtn: document.getElementById("view-block-btn"),
 
     footTotalWeight: document.getElementById("foot-total-weight"),
     footInOutWt: document.getElementById("foot-in-out-wt"),
@@ -142,6 +154,27 @@
     clientNameInput: document.getElementById("client-name-input"),
     clientRateInput: document.getElementById("client-rate-input"),
     clientFatInput: document.getElementById("client-fat-input"),
+
+    exportModal: document.getElementById("export-modal"),
+    closeExportModalBtn: document.getElementById("close-export-modal-btn"),
+    cancelExportModalBtn: document.getElementById("cancel-export-modal-btn"),
+    exportForm: document.getElementById("export-form"),
+    exportScopePills: document.querySelectorAll(".scope-pill"),
+    exportMonthWrap: document.getElementById("export-month-wrap"),
+    exportMonthSelect: document.getElementById("export-month-select"),
+    exportYearWrap: document.getElementById("export-year-wrap"),
+    exportYearInput: document.getElementById("export-year-input"),
+    exportCycleOptions: document.getElementById("export-cycle-options"),
+    exportCycleModeSelect: document.getElementById("export-cycle-mode-select"),
+    exportCycleWrap: document.getElementById("export-cycle-wrap"),
+    exportCycleSelect: document.getElementById("export-cycle-select"),
+    exportCustomRangeWrap: document.getElementById("export-custom-range-wrap"),
+    exportCustomStart: document.getElementById("export-custom-start"),
+    exportCustomEnd: document.getElementById("export-custom-end"),
+    exportEmptyWrap: document.getElementById("export-empty-wrap"),
+    exportIncludeEmpty: document.getElementById("export-include-empty"),
+    confirmExportBtn: document.getElementById("confirm-export-btn"),
+    exportPrintArea: document.getElementById("export-print-area"),
   };
 
   // -------------------------------------------------------------------------
@@ -174,6 +207,48 @@
     } catch {
       state.columns = { ...DEFAULT_COLUMNS };
     }
+
+    try {
+      const rawPrefs = localStorage.getItem(STORAGE_KEYS.cyclePrefs);
+      if (rawPrefs) {
+        const prefs = JSON.parse(rawPrefs);
+        if (["7", "10", "15", "monthly", "custom"].includes(prefs.cycleMode)) {
+          state.cycleMode = prefs.cycleMode;
+        }
+        if (["column", "block"].includes(prefs.reportViewMode)) {
+          state.reportViewMode = prefs.reportViewMode;
+        }
+        if (Number.isInteger(prefs.customStartDay) && prefs.customStartDay >= 1) {
+          state.customStartDay = prefs.customStartDay;
+        }
+        if (Number.isInteger(prefs.customEndDay) && prefs.customEndDay >= 1) {
+          state.customEndDay = prefs.customEndDay;
+        }
+      }
+    } catch {
+      // keep defaults
+    }
+  }
+
+  function saveCyclePrefsToLocal() {
+    localStorage.setItem(
+      STORAGE_KEYS.cyclePrefs,
+      JSON.stringify({
+        cycleMode: state.cycleMode,
+        reportViewMode: state.reportViewMode,
+        customStartDay: state.customStartDay,
+        customEndDay: state.customEndDay,
+      })
+    );
+  }
+
+  function applyReportViewMode() {
+    const isBlock = state.reportViewMode === "block";
+    el.reportTableCard.classList.toggle("view-block", isBlock);
+    el.viewColumnBtn.classList.toggle("active", !isBlock);
+    el.viewBlockBtn.classList.toggle("active", isBlock);
+    el.viewColumnBtn.setAttribute("aria-pressed", String(!isBlock));
+    el.viewBlockBtn.setAttribute("aria-pressed", String(isBlock));
   }
 
   function saveClientsToLocal() {
@@ -204,11 +279,56 @@
     return `${MONTH_NAMES[monthIndex]} ${year}`;
   }
 
-  function getCycleRange(year, monthIndex, cycle) {
+  function getCyclesForMode(year, monthIndex, mode) {
     const daysInMonth = getDaysInMonth(year, monthIndex);
-    if (cycle === 1) return { start: 1, end: 10, label: "Cycle 1 (1–10)" };
-    if (cycle === 2) return { start: 11, end: 20, label: "Cycle 2 (11–20)" };
-    return { start: 21, end: daysInMonth, label: `Cycle 3 (21–${daysInMonth})` };
+    if (mode === "7") {
+      const cycles = [];
+      let start = 1;
+      let index = 1;
+      while (start <= daysInMonth) {
+        const end = Math.min(start + 6, daysInMonth);
+        cycles.push({ index, start, end, label: `Cycle ${index} (${start}–${end})` });
+        start = end + 1;
+        index += 1;
+      }
+      return cycles;
+    }
+    if (mode === "15") {
+      const firstEnd = Math.min(15, daysInMonth);
+      return [
+        { index: 1, start: 1, end: firstEnd, label: `Cycle 1 (1–${firstEnd})` },
+        { index: 2, start: 16, end: daysInMonth, label: `Cycle 2 (16–${daysInMonth})` },
+      ];
+    }
+    if (mode === "monthly") {
+      return [
+        { index: 1, start: 1, end: daysInMonth, label: `Full Month (1–${daysInMonth})` },
+      ];
+    }
+    return [
+      { index: 1, start: 1, end: 10, label: "Cycle 1 (1–10)" },
+      { index: 2, start: 11, end: 20, label: "Cycle 2 (11–20)" },
+      { index: 3, start: 21, end: daysInMonth, label: `Cycle 3 (21–${daysInMonth})` },
+    ];
+  }
+
+  function getActiveDayRange() {
+    const daysInMonth = getDaysInMonth(state.selectedYear, state.selectedMonth);
+    if (state.cycleMode === "custom") {
+      const start = Math.max(1, Math.min(state.customStartDay, daysInMonth));
+      const end = Math.max(start, Math.min(state.customEndDay, daysInMonth));
+      state.customStartDay = start;
+      state.customEndDay = end;
+      return { start, end, label: `Custom Days (${start}–${end})` };
+    }
+    const cycles = getCyclesForMode(state.selectedYear, state.selectedMonth, state.cycleMode);
+    if (state.selectedCycle > cycles.length) {
+      state.selectedCycle = cycles.length;
+    }
+    if (state.selectedCycle < 1) {
+      state.selectedCycle = 1;
+    }
+    return cycles[state.selectedCycle - 1];
   }
 
   function normalizeZero(val) {
@@ -556,28 +676,56 @@
     const client = getActiveClient();
     if (!client) return;
 
+    const daysInMonth = getDaysInMonth(state.selectedYear, state.selectedMonth);
     const monthLabel = getMonthLabel(state.selectedYear, state.selectedMonth);
-    const cycleRange = getCycleRange(state.selectedYear, state.selectedMonth, state.selectedCycle);
+    const activeRange = getActiveDayRange();
 
     el.headerClientName.textContent = client.name;
     el.headerClientMeta.textContent = `Rate: ₹${client.rate}   Fixed Fat: ${client.fixed_fat}`;
 
     el.currentMonthLabel.textContent = monthLabel;
+    el.cycleModeSelect.value = state.cycleMode;
     el.reportMainTitle.textContent = `MILK REPORT — ${client.name}`;
-    el.reportSubtitle.textContent = `${monthLabel} | ${cycleRange.label} | Rate: ₹${client.rate} | Fixed Fat: ${client.fixed_fat}`;
+    el.reportSubtitle.textContent = `${monthLabel} | ${activeRange.label} | Rate: ₹${client.rate} | Fixed Fat: ${client.fixed_fat}`;
 
-    el.cycleTabs.forEach((tab) => {
-      const tabCycle = Number(tab.dataset.cycle);
-      tab.classList.toggle("active", tabCycle === state.selectedCycle);
-      tab.setAttribute("aria-selected", tabCycle === state.selectedCycle ? "true" : "false");
-    });
+    if (state.cycleMode === "custom") {
+      el.cycleTabsBar.classList.add("hidden");
+      el.customRangeBar.classList.remove("hidden");
+      el.customStartDay.max = String(daysInMonth);
+      el.customEndDay.max = String(daysInMonth);
+      if (document.activeElement !== el.customStartDay) {
+        el.customStartDay.value = String(activeRange.start);
+      }
+      if (document.activeElement !== el.customEndDay) {
+        el.customEndDay.value = String(activeRange.end);
+      }
+    } else {
+      el.customRangeBar.classList.add("hidden");
+      el.cycleTabsBar.classList.remove("hidden");
+      const cycles = getCyclesForMode(state.selectedYear, state.selectedMonth, state.cycleMode);
+      el.cycleTabsBar.innerHTML = "";
+      for (const c of cycles) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `cycle-tab${c.index === state.selectedCycle ? " active" : ""}`;
+        btn.dataset.cycle = String(c.index);
+        btn.setAttribute("role", "tab");
+        btn.setAttribute("aria-selected", c.index === state.selectedCycle ? "true" : "false");
+        btn.textContent = c.label;
+        btn.addEventListener("click", () => {
+          state.selectedCycle = c.index;
+          renderReportSheet();
+        });
+        el.cycleTabsBar.appendChild(btn);
+      }
+    }
   }
 
   function buildCycleTableRows() {
     const client = getActiveClient();
     if (!client) return;
 
-    const cycleRange = getCycleRange(state.selectedYear, state.selectedMonth, state.selectedCycle);
+    const cycleRange = getActiveDayRange();
     const monthEntries = getClientMonthEntries(client.id, state.selectedYear, state.selectedMonth);
 
     el.reportTbody.innerHTML = "";
@@ -598,7 +746,7 @@
           <td data-col="shift">
             <span class="shift-badge ${shift.toLowerCase()}">${shift}</span>
           </td>
-          <td data-col="weight">
+          <td data-col="weight" data-label="Weight">
             <input
               type="number"
               step="any"
@@ -609,7 +757,7 @@
               aria-label="Day ${day} ${shift} Weight"
             />
           </td>
-          <td data-col="fat">
+          <td data-col="fat" data-label="Fat">
             <input
               type="number"
               step="any"
@@ -620,9 +768,9 @@
               aria-label="Day ${day} ${shift} Fat"
             />
           </td>
-          <td class="calc-cell inout-cell calc-empty" data-col="inout">—</td>
-          <td class="calc-cell final-cell calc-empty" data-col="final">—</td>
-          <td class="calc-cell amount-cell calc-empty" data-col="amount">—</td>
+          <td class="calc-cell inout-cell calc-empty" data-col="inout" data-label="In/Out">—</td>
+          <td class="calc-cell final-cell calc-empty" data-col="final" data-label="Final Wt">—</td>
+          <td class="calc-cell amount-cell calc-empty" data-col="amount" data-label="Amount">—</td>
         `;
 
         const weightInput = tr.querySelector(".weight-input");
@@ -687,7 +835,7 @@
     const client = getActiveClient();
     if (!client) return [];
 
-    const cycleRange = getCycleRange(state.selectedYear, state.selectedMonth, state.selectedCycle);
+    const cycleRange = getActiveDayRange();
     const monthEntries = getClientMonthEntries(client.id, state.selectedYear, state.selectedMonth);
     const entries = [];
 
@@ -896,7 +1044,9 @@
 
     state.selectedYear = 2026;
     state.selectedMonth = 10; // November (0-indexed)
+    state.cycleMode = "10";
     state.selectedCycle = 2;  // Cycle 2 (11-20)
+    saveCyclePrefsToLocal();
     openClientReport(mukesh.id);
   }
 
@@ -904,7 +1054,7 @@
     const client = getActiveClient();
     if (!client) return;
 
-    const cycleRange = getCycleRange(state.selectedYear, state.selectedMonth, state.selectedCycle);
+    const cycleRange = getActiveDayRange();
     const monthLabel = getMonthLabel(state.selectedYear, state.selectedMonth);
     const confirmed = window.confirm(
       `Clear all Weight and Fat entries for ${client.name} in ${monthLabel} (${cycleRange.label})?`
@@ -969,11 +1119,50 @@
       renderReportSheet();
     });
 
-    el.cycleTabs.forEach((tab) => {
-      tab.addEventListener("click", () => {
-        state.selectedCycle = Number(tab.dataset.cycle);
-        renderReportSheet();
-      });
+    el.cycleModeSelect.addEventListener("change", () => {
+      state.cycleMode = el.cycleModeSelect.value;
+      state.selectedCycle = 1;
+      saveCyclePrefsToLocal();
+      renderReportSheet();
+    });
+
+    function applyCustomRangeFromInputs(clampStrict) {
+      const daysInMonth = getDaysInMonth(state.selectedYear, state.selectedMonth);
+      const rawStart = Number(el.customStartDay.value);
+      const rawEnd = Number(el.customEndDay.value);
+
+      if (!Number.isInteger(rawStart) || !Number.isInteger(rawEnd)) {
+        if (clampStrict) renderReportSheet();
+        return;
+      }
+
+      if (!clampStrict && (rawStart < 1 || rawEnd < 1 || rawStart > daysInMonth || rawEnd > daysInMonth || rawStart > rawEnd)) {
+        return;
+      }
+
+      const start = Math.max(1, Math.min(rawStart, daysInMonth));
+      const end = Math.max(start, Math.min(rawEnd, daysInMonth));
+      state.customStartDay = start;
+      state.customEndDay = end;
+      saveCyclePrefsToLocal();
+      renderReportSheet();
+    }
+
+    el.customStartDay.addEventListener("input", () => applyCustomRangeFromInputs(false));
+    el.customEndDay.addEventListener("input", () => applyCustomRangeFromInputs(false));
+    el.customStartDay.addEventListener("change", () => applyCustomRangeFromInputs(true));
+    el.customEndDay.addEventListener("change", () => applyCustomRangeFromInputs(true));
+
+    el.viewColumnBtn.addEventListener("click", () => {
+      state.reportViewMode = "column";
+      saveCyclePrefsToLocal();
+      applyReportViewMode();
+    });
+
+    el.viewBlockBtn.addEventListener("click", () => {
+      state.reportViewMode = "block";
+      saveCyclePrefsToLocal();
+      applyReportViewMode();
     });
 
     el.columnsBtn.addEventListener("click", (evt) => {
@@ -1000,18 +1189,473 @@
       }
     });
 
-    el.exportPdfBtn.addEventListener("click", () => {
-      el.columnsMenu.classList.add("hidden");
-      el.columnsBtn.setAttribute("aria-expanded", "false");
-      // Defer synchronous window.print() past the click paint frame to avoid INP blocking
+    el.exportPdfBtn.addEventListener("click", openExportModal);
+    el.closeExportModalBtn.addEventListener("click", closeExportModal);
+    el.cancelExportModalBtn.addEventListener("click", closeExportModal);
+    el.exportModal.addEventListener("click", (evt) => {
+      if (evt.target === el.exportModal) closeExportModal();
+    });
+    el.exportScopePills.forEach((pill) => {
+      pill.addEventListener("click", () => {
+        setExportScope(pill.dataset.scope);
+      });
+    });
+    el.exportCycleModeSelect.addEventListener("change", populateExportCycleOptions);
+    el.exportMonthSelect.addEventListener("change", populateExportCycleOptions);
+    el.exportYearInput.addEventListener("change", populateExportCycleOptions);
+    el.exportForm.addEventListener("submit", handleExportPdfSubmit);
+
+    window.addEventListener("afterprint", () => {
+      document.body.classList.remove("printing-export");
+      el.exportPrintArea.innerHTML = "";
+    });
+
+    el.clearCycleBtn.addEventListener("click", clearCurrentCycleEntries);
+  }
+
+  // -------------------------------------------------------------------------
+  // Export PDF Filter (Cycle / Monthly / Yearly)
+  // -------------------------------------------------------------------------
+
+  let activeExportScope = "cycle";
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function setExportScope(scope) {
+    activeExportScope = scope;
+    el.exportScopePills.forEach((pill) => {
+      pill.classList.toggle("active", pill.dataset.scope === scope);
+    });
+    el.exportMonthWrap.classList.toggle("hidden", scope === "yearly");
+    el.exportCycleOptions.classList.toggle("hidden", scope !== "cycle");
+    el.exportCustomRangeWrap.classList.toggle("hidden", scope !== "custom");
+    el.exportEmptyWrap.classList.toggle("hidden", scope !== "monthly");
+  }
+
+  function populateExportCycleOptions() {
+    const year = Number(el.exportYearInput.value) || state.selectedYear;
+    const monthIndex = Number(el.exportMonthSelect.value) || 0;
+    const mode = el.exportCycleModeSelect.value || "10";
+    const cycles = getCyclesForMode(year, monthIndex, mode);
+    const prevValue = Number(el.exportCycleSelect.value) || 1;
+
+    el.exportCycleSelect.innerHTML = "";
+    for (const c of cycles) {
+      const opt = document.createElement("option");
+      opt.value = String(c.index);
+      opt.textContent = c.label;
+      el.exportCycleSelect.appendChild(opt);
+    }
+
+    const clamped = Math.max(1, Math.min(prevValue, cycles.length));
+    el.exportCycleSelect.value = String(clamped);
+
+    const daysInMonth = getDaysInMonth(year, monthIndex);
+    el.exportCustomStart.max = String(daysInMonth);
+    el.exportCustomEnd.max = String(daysInMonth);
+  }
+
+  function openExportModal() {
+    el.columnsMenu.classList.add("hidden");
+    el.columnsBtn.setAttribute("aria-expanded", "false");
+    el.exportMonthSelect.value = String(state.selectedMonth);
+    el.exportYearInput.value = String(state.selectedYear);
+
+    const cycleLenForModal = ["7", "10", "15"].includes(state.cycleMode) ? state.cycleMode : "10";
+    el.exportCycleModeSelect.value = cycleLenForModal;
+    populateExportCycleOptions();
+    if (["7", "10", "15"].includes(state.cycleMode)) {
+      el.exportCycleSelect.value = String(state.selectedCycle);
+    }
+
+    const activeRange = getActiveDayRange();
+    el.exportCustomStart.value = String(activeRange.start);
+    el.exportCustomEnd.value = String(activeRange.end);
+    el.exportIncludeEmpty.checked = false;
+
+    const initialScope =
+      state.cycleMode === "monthly"
+        ? "monthly"
+        : state.cycleMode === "custom"
+          ? "custom"
+          : "cycle";
+    setExportScope(initialScope);
+    el.exportModal.classList.remove("hidden");
+  }
+
+  function closeExportModal() {
+    el.exportModal.classList.add("hidden");
+  }
+
+  async function fetchMonthEntriesForExport(clientId, year, monthIndex) {
+    const monthKey = getMonthKey(year, monthIndex);
+    try {
+      const res = await fetch(
+        `/api/entries/${encodeURIComponent(clientId)}/${encodeURIComponent(monthKey)}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (!state.entries[clientId]) state.entries[clientId] = {};
+        state.entries[clientId][monthKey] = data.shifts || {};
+        saveEntriesToLocal();
+      }
+    } catch {
+      // Fall back to localStorage cache
+    }
+    return getClientMonthEntries(clientId, year, monthIndex);
+  }
+
+  async function fetchYearEntriesForExport(clientId, year) {
+    try {
+      const res = await fetch(
+        `/api/entries/${encodeURIComponent(clientId)}/year/${encodeURIComponent(year)}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (!state.entries[clientId]) state.entries[clientId] = {};
+        const serverMonths = data.months || {};
+        for (let m = 0; m < 12; m++) {
+          const mk = getMonthKey(year, m);
+          state.entries[clientId][mk] = serverMonths[mk] || {};
+        }
+        saveEntriesToLocal();
+      }
+    } catch {
+      // Fall back to localStorage cache
+    }
+    const yearMap = {};
+    for (let m = 0; m < 12; m++) {
+      yearMap[getMonthKey(year, m)] = getClientMonthEntries(clientId, year, m);
+    }
+    return yearMap;
+  }
+
+  function buildShiftListFromMonth(monthEntries, startDay, endDay) {
+    const entries = [];
+    for (let day = startDay; day <= endDay; day++) {
+      for (const shift of ["AM", "PM"]) {
+        const stored = monthEntries[`${day}-${shift}`] || {};
+        entries.push({
+          day,
+          shift,
+          weight: parseNullableNumber(stored.weight),
+          fat: parseNullableNumber(stored.fat),
+        });
+      }
+    }
+    return entries;
+  }
+
+  async function calculateEntriesViaApiOrLocal(client, entries) {
+    const hasCompleted = entries.some((e) => e.weight !== null && e.fat !== null);
+    if (!hasCompleted) {
+      return calculateLocalFallback(client, entries);
+    }
+    try {
+      const res = await fetch("/api/calculate-cycle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rate: client.rate,
+          fixed_fat: client.fixed_fat,
+          entries,
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch {
+      return calculateLocalFallback(client, entries);
+    }
+  }
+
+  function renderExportSummaryHtml(title, subtitle, totals) {
+    const inoutSummary = formatSigned(totals.in_out_wt);
+    const isNeg = inoutSummary.startsWith("-");
+    return `
+      <div class="summary-cards">
+        <div class="summary-card">
+          <div class="summary-label">TOTAL WEIGHT</div>
+          <div class="summary-value text-primary">${formatDisplay(totals.total_weight)}</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-label">IN/OUT WT</div>
+          <div class="summary-value ${isNeg ? "text-red" : "text-primary"}">${inoutSummary}</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-label">FINAL WEIGHT</div>
+          <div class="summary-value text-primary">${formatDisplay(totals.final_weight)}</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-label">TOTAL AMOUNT</div>
+          <div class="summary-value text-primary">${formatCurrency(totals.total_amount)}</div>
+        </div>
+      </div>
+      <div class="report-title-block">
+        <h2 class="report-main-title">${escapeHtml(title)}</h2>
+        <p class="report-subtitle">${escapeHtml(subtitle)}</p>
+      </div>
+    `;
+  }
+
+  function renderShiftReportTableHtml(rows, totals, emptyMessage) {
+    const col = state.columns;
+    const th = (key, label) => (col[key] ? `<th>${label}</th>` : "");
+    const visibleColCount = Object.values(col).filter(Boolean).length || 1;
+
+    const bodyRowsHtml =
+      rows.length === 0
+        ? `<tr><td colspan="${visibleColCount}" style="text-align:center;color:var(--text-muted);padding:14px;">${escapeHtml(emptyMessage)}</td></tr>`
+        : rows
+            .map((r) => {
+              const hasCalc = r.in_out_wt !== null && r.final_wt !== null && r.amount !== null;
+              const inoutText = hasCalc ? formatSigned(r.in_out_wt) : "—";
+              const inoutCls = hasCalc
+                ? inoutText.startsWith("-")
+                  ? "text-red"
+                  : "text-primary"
+                : "calc-empty";
+
+              return `
+                <tr>
+                  ${col.day ? `<td class="day-cell">${r.day}</td>` : ""}
+                  ${col.shift ? `<td><span class="shift-badge ${r.shift.toLowerCase()}">${r.shift}</span></td>` : ""}
+                  ${col.weight ? `<td>${r.weight !== null ? r.weight : "—"}</td>` : ""}
+                  ${col.fat ? `<td>${r.fat !== null ? r.fat : "—"}</td>` : ""}
+                  ${col.inout ? `<td class="calc-cell ${inoutCls}">${inoutText}</td>` : ""}
+                  ${col.final ? `<td class="calc-cell ${hasCalc ? "text-primary" : "calc-empty"}">${hasCalc ? formatDisplay(r.final_wt) : "—"}</td>` : ""}
+                  ${col.amount ? `<td class="calc-cell ${hasCalc ? "text-primary" : "calc-empty"}">${hasCalc ? formatCurrency(r.amount) : "—"}</td>` : ""}
+                </tr>
+              `;
+            })
+            .join("");
+
+    const totalInOut = formatSigned(totals.in_out_wt);
+
+    return `
+      <div class="table-card">
+        <table class="report-table">
+          <thead>
+            <tr>
+              ${th("day", "DAY")}
+              ${th("shift", "SHIFT")}
+              ${th("weight", "WEIGHT")}
+              ${th("fat", "FAT")}
+              ${th("inout", "IN/OUT WT")}
+              ${th("final", "FINAL WT")}
+              ${th("amount", "AMOUNT (₹)")}
+            </tr>
+          </thead>
+          <tbody>${bodyRowsHtml}</tbody>
+          <tfoot>
+            <tr class="total-row">
+              ${col.day ? `<td>TOTAL</td>` : ""}
+              ${col.shift ? `<td>—</td>` : ""}
+              ${col.weight ? `<td>${formatDisplay(totals.total_weight)}</td>` : ""}
+              ${col.fat ? `<td>—</td>` : ""}
+              ${col.inout ? `<td>${totalInOut}</td>` : ""}
+              ${col.final ? `<td>${formatDisplay(totals.final_weight)}</td>` : ""}
+              ${col.amount ? `<td>${formatCurrency(totals.total_amount)}</td>` : ""}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderYearlyReportTableHtml(monthSummaries, yearTotals) {
+    const rowsHtml = monthSummaries
+      .map((m) => {
+        const hasData = m.totals.completed_shifts > 0;
+        const inoutText = hasData ? formatSigned(m.totals.in_out_wt) : "—";
+        const inoutCls = hasData
+          ? inoutText.startsWith("-")
+            ? "text-red"
+            : "text-primary"
+          : "calc-empty";
+
+        return `
+          <tr>
+            <td style="font-weight:700;">${escapeHtml(m.label)}</td>
+            <td>${hasData ? m.totals.completed_shifts : "—"}</td>
+            <td class="calc-cell ${hasData ? "" : "calc-empty"}">${hasData ? formatDisplay(m.totals.total_weight) : "—"}</td>
+            <td class="calc-cell ${inoutCls}">${inoutText}</td>
+            <td class="calc-cell ${hasData ? "text-primary" : "calc-empty"}">${hasData ? formatDisplay(m.totals.final_weight) : "—"}</td>
+            <td class="calc-cell ${hasData ? "text-primary" : "calc-empty"}">${hasData ? formatCurrency(m.totals.total_amount) : "—"}</td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="table-card">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>MONTH</th>
+              <th>SHIFTS</th>
+              <th>TOTAL WEIGHT</th>
+              <th>IN/OUT WT</th>
+              <th>FINAL WEIGHT</th>
+              <th>AMOUNT (₹)</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+          <tfoot>
+            <tr class="total-row">
+              <td>YEAR TOTAL</td>
+              <td>${yearTotals.completed_shifts}</td>
+              <td>${formatDisplay(yearTotals.total_weight)}</td>
+              <td>${formatSigned(yearTotals.in_out_wt)}</td>
+              <td>${formatDisplay(yearTotals.final_weight)}</td>
+              <td>${formatCurrency(yearTotals.total_amount)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    `;
+  }
+
+  async function handleExportPdfSubmit(evt) {
+    evt.preventDefault();
+    const client = getActiveClient();
+    if (!client) return;
+
+    const year = Number(el.exportYearInput.value);
+    const monthIndex = Number(el.exportMonthSelect.value);
+    const cycle = Number(el.exportCycleSelect.value);
+    const includeEmpty = el.exportIncludeEmpty.checked;
+
+    if (!Number.isInteger(year) || year < 1900 || year > 2100) return;
+
+    el.confirmExportBtn.disabled = true;
+    const originalBtnText = el.confirmExportBtn.textContent;
+    el.confirmExportBtn.textContent = "Preparing...";
+
+    try {
+      let printHtml = "";
+
+      if (activeExportScope === "cycle") {
+        const monthEntries = await fetchMonthEntriesForExport(client.id, year, monthIndex);
+        const mode = el.exportCycleModeSelect.value || "10";
+        const cycles = getCyclesForMode(year, monthIndex, mode);
+        const cycleObj = cycles[Math.max(0, Math.min(cycle - 1, cycles.length - 1))];
+        const entries = buildShiftListFromMonth(monthEntries, cycleObj.start, cycleObj.end);
+        const calc = await calculateEntriesViaApiOrLocal(client, entries);
+
+        const title = `MILK REPORT — ${client.name}`;
+        const subtitle = `${getMonthLabel(year, monthIndex)} | ${cycleObj.label} | Rate: ₹${client.rate} | Fixed Fat: ${client.fixed_fat}`;
+        printHtml =
+          renderExportSummaryHtml(title, subtitle, calc.totals) +
+          renderShiftReportTableHtml(calc.rows, calc.totals, "No entries in this cycle.");
+      } else if (activeExportScope === "custom") {
+        const monthEntries = await fetchMonthEntriesForExport(client.id, year, monthIndex);
+        const daysInMonth = getDaysInMonth(year, monthIndex);
+        const rawStart = Number(el.exportCustomStart.value) || 1;
+        const rawEnd = Number(el.exportCustomEnd.value) || daysInMonth;
+        const startDay = Math.max(1, Math.min(rawStart, daysInMonth));
+        const endDay = Math.max(startDay, Math.min(rawEnd, daysInMonth));
+
+        const entries = buildShiftListFromMonth(monthEntries, startDay, endDay);
+        const calc = await calculateEntriesViaApiOrLocal(client, entries);
+
+        const title = `MILK REPORT — ${client.name}`;
+        const subtitle = `${getMonthLabel(year, monthIndex)} | Custom Days (${startDay}–${endDay}) | Rate: ₹${client.rate} | Fixed Fat: ${client.fixed_fat}`;
+        printHtml =
+          renderExportSummaryHtml(title, subtitle, calc.totals) +
+          renderShiftReportTableHtml(calc.rows, calc.totals, `No entries for days ${startDay}–${endDay}.`);
+      } else if (activeExportScope === "monthly") {
+        const monthEntries = await fetchMonthEntriesForExport(client.id, year, monthIndex);
+        const daysInMonth = getDaysInMonth(year, monthIndex);
+        const allEntries = buildShiftListFromMonth(monthEntries, 1, daysInMonth);
+        const monthCalc = await calculateEntriesViaApiOrLocal(client, allEntries);
+
+        const breakdownMode = ["7", "10", "15"].includes(state.cycleMode) ? state.cycleMode : "10";
+        const cycles = getCyclesForMode(year, monthIndex, breakdownMode);
+        const cycleResults = await Promise.all(
+          cycles.map(async (c) => {
+            const cEntries = buildShiftListFromMonth(monthEntries, c.start, c.end);
+            const cCalc = await calculateEntriesViaApiOrLocal(client, cEntries);
+            return { label: c.label, totals: cCalc.totals };
+          })
+        );
+
+        const breakdownHtml = `
+          <div class="cycle-breakdown" style="grid-template-columns: repeat(${Math.min(cycleResults.length, 3)}, minmax(0, 1fr));">
+            ${cycleResults
+              .map(
+                (c) => `
+              <div class="cycle-breakdown-card">
+                <div class="cycle-breakdown-title">${escapeHtml(c.label)}</div>
+                <div class="cycle-breakdown-meta">Wt: ${formatDisplay(c.totals.total_weight)} | Final: ${formatDisplay(c.totals.final_weight)} | ${formatCurrency(c.totals.total_amount)}</div>
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+        `;
+
+        const rowsToShow = includeEmpty
+          ? monthCalc.rows
+          : monthCalc.rows.filter((r) => r.weight !== null || r.fat !== null);
+
+        const title = `MONTHLY MILK REPORT — ${client.name}`;
+        const subtitle = `${getMonthLabel(year, monthIndex)} (1–${daysInMonth}) | Rate: ₹${client.rate} | Fixed Fat: ${client.fixed_fat}`;
+        printHtml =
+          renderExportSummaryHtml(title, subtitle, monthCalc.totals) +
+          breakdownHtml +
+          renderShiftReportTableHtml(
+            rowsToShow,
+            monthCalc.totals,
+            `No shift entries recorded for ${getMonthLabel(year, monthIndex)}.`
+          );
+      } else {
+        const yearMap = await fetchYearEntriesForExport(client.id, year);
+        const monthSummaries = await Promise.all(
+          Array.from({ length: 12 }, async (_, mIdx) => {
+            const mk = getMonthKey(year, mIdx);
+            const daysInMonth = getDaysInMonth(year, mIdx);
+            const entries = buildShiftListFromMonth(yearMap[mk] || {}, 1, daysInMonth);
+            const calc = await calculateEntriesViaApiOrLocal(client, entries);
+            return {
+              label: MONTH_NAMES[mIdx],
+              entries,
+              totals: calc.totals,
+            };
+          })
+        );
+
+        const allYearEntries = monthSummaries.flatMap((m) => m.entries);
+        const yearCalc = await calculateEntriesViaApiOrLocal(client, allYearEntries);
+        const yearTotals = yearCalc.totals;
+
+        const title = `YEARLY MILK REPORT — ${client.name}`;
+        const subtitle = `Year ${year} (January–December) | Rate: ₹${client.rate} | Fixed Fat: ${client.fixed_fat}`;
+        printHtml =
+          renderExportSummaryHtml(title, subtitle, yearTotals) +
+          renderYearlyReportTableHtml(monthSummaries, yearTotals);
+      }
+
+      el.exportPrintArea.innerHTML = printHtml;
+      closeExportModal();
+      document.body.classList.add("printing-export");
+
+      // Defer synchronous window.print() past paint frame to avoid INP blocking
       requestAnimationFrame(() => {
         setTimeout(() => {
           window.print();
         }, 50);
       });
-    });
-
-    el.clearCycleBtn.addEventListener("click", clearCurrentCycleEntries);
+    } finally {
+      el.confirmExportBtn.disabled = false;
+      el.confirmExportBtn.textContent = originalBtnText;
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -1020,6 +1664,7 @@
 
   function init() {
     loadLocalState();
+    applyReportViewMode();
     bindEvents();
     renderClientsDirectory();
     syncClientsWithBackend();

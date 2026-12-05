@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MilkMan — Dairy Milk Weight, Fat &amp; Billing Report</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -151,7 +151,7 @@
       </header>
 
       <main class="container report-container">
-        <!-- Month Switcher & 10-Day Cycle Tabs -->
+        <!-- Month Switcher, Cycle Mode & Cycle Tabs -->
         <div class="controls-row no-print">
           <div class="pill-card month-switcher">
             <button id="prev-month-btn" type="button" class="month-nav-btn" aria-label="Previous month">
@@ -167,10 +167,44 @@
             </button>
           </div>
 
-          <div class="pill-card cycle-tabs" role="tablist" aria-label="10-day billing cycles">
-            <button type="button" class="cycle-tab" data-cycle="1" role="tab">Cycle 1 (1–10)</button>
-            <button type="button" class="cycle-tab active" data-cycle="2" role="tab">Cycle 2 (11–20)</button>
-            <button type="button" class="cycle-tab" data-cycle="3" role="tab">Cycle 3 (21–End)</button>
+          <div class="pill-card cycle-mode-pill">
+            <label for="cycle-mode-select" class="cycle-mode-label">Mode</label>
+            <select id="cycle-mode-select" class="cycle-mode-select" aria-label="Cycle length mode">
+              <option value="7">7 Days</option>
+              <option value="10" selected>10 Days</option>
+              <option value="15">15 Days</option>
+              <option value="monthly">Monthly</option>
+              <option value="custom">Custom Days</option>
+            </select>
+          </div>
+
+          <div class="pill-card view-mode-switch" role="group" aria-label="Report layout view">
+            <button id="view-column-btn" type="button" class="view-mode-btn active" data-view="column" title="Column table view">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <line x1="3" y1="9" x2="21" y2="9" />
+                <line x1="9" y1="21" x2="9" y2="9" />
+              </svg>
+              Column
+            </button>
+            <button id="view-block-btn" type="button" class="view-mode-btn" data-view="block" title="Block card view">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </svg>
+              Block
+            </button>
+          </div>
+
+          <div id="cycle-tabs-bar" class="pill-card cycle-tabs" role="tablist" aria-label="Billing cycles"></div>
+
+          <div id="custom-range-bar" class="pill-card custom-range-bar hidden">
+            <label for="custom-start-day" class="custom-range-label">Days</label>
+            <input id="custom-start-day" type="number" min="1" max="31" class="custom-day-input" aria-label="Custom start day" />
+            <span class="custom-range-sep">to</span>
+            <input id="custom-end-day" type="number" min="1" max="31" class="custom-day-input" aria-label="Custom end day" />
           </div>
         </div>
 
@@ -201,7 +235,7 @@
         </div>
 
         <!-- Shift Table Card -->
-        <div class="table-card">
+        <div class="table-card" id="report-table-card">
           <div class="table-scroll">
             <table class="report-table" id="report-table">
               <thead>
@@ -220,11 +254,11 @@
                 <tr class="total-row">
                   <td data-col="day">TOTAL</td>
                   <td data-col="shift">—</td>
-                  <td data-col="weight" id="foot-total-weight">0.00</td>
+                  <td data-col="weight" data-label="Total Weight" id="foot-total-weight">0.00</td>
                   <td data-col="fat">—</td>
-                  <td data-col="inout" id="foot-in-out-wt">+0.00</td>
-                  <td data-col="final" id="foot-final-weight">0.00</td>
-                  <td data-col="amount" id="foot-total-amount">₹ 0.00</td>
+                  <td data-col="inout" data-label="In/Out Wt" id="foot-in-out-wt">+0.00</td>
+                  <td data-col="final" data-label="Final Weight" id="foot-final-weight">0.00</td>
+                  <td data-col="amount" data-label="Total Amount" id="foot-total-amount">₹ 0.00</td>
                 </tr>
               </tfoot>
             </table>
@@ -300,6 +334,100 @@
       </form>
     </div>
   </div>
+
+  <!-- =========================================================
+       EXPORT PDF FILTER MODAL
+       ========================================================= -->
+  <div id="export-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="export-modal-title">Export Report PDF</h2>
+        <button id="close-export-modal-btn" type="button" class="icon-btn" aria-label="Close export dialog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="export-form" class="modal-form">
+        <div class="form-field">
+          <label>Report Period</label>
+          <div class="scope-pills scope-pills-4" role="radiogroup" aria-label="Export period">
+            <button type="button" class="scope-pill active" data-scope="cycle">Cycle</button>
+            <button type="button" class="scope-pill" data-scope="monthly">Monthly</button>
+            <button type="button" class="scope-pill" data-scope="yearly">Yearly</button>
+            <button type="button" class="scope-pill" data-scope="custom">Custom Days</button>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div id="export-month-wrap" class="form-field">
+            <label for="export-month-select">Month</label>
+            <select id="export-month-select">
+              <option value="0">January</option>
+              <option value="1">February</option>
+              <option value="2">March</option>
+              <option value="3">April</option>
+              <option value="4">May</option>
+              <option value="5">June</option>
+              <option value="6">July</option>
+              <option value="7">August</option>
+              <option value="8">September</option>
+              <option value="9">October</option>
+              <option value="10">November</option>
+              <option value="11">December</option>
+            </select>
+          </div>
+
+          <div id="export-year-wrap" class="form-field">
+            <label for="export-year-input">Year</label>
+            <input id="export-year-input" type="number" min="1900" max="2100" required />
+          </div>
+        </div>
+
+        <div id="export-cycle-options" class="form-row-2">
+          <div class="form-field">
+            <label for="export-cycle-mode-select">Cycle Length</label>
+            <select id="export-cycle-mode-select">
+              <option value="7">7 Days</option>
+              <option value="10" selected>10 Days</option>
+              <option value="15">15 Days</option>
+            </select>
+          </div>
+
+          <div id="export-cycle-wrap" class="form-field">
+            <label for="export-cycle-select">Billing Cycle</label>
+            <select id="export-cycle-select"></select>
+          </div>
+        </div>
+
+        <div id="export-custom-range-wrap" class="form-row-2 hidden">
+          <div class="form-field">
+            <label for="export-custom-start">From Day</label>
+            <input id="export-custom-start" type="number" min="1" max="31" value="1" />
+          </div>
+          <div class="form-field">
+            <label for="export-custom-end">To Day</label>
+            <input id="export-custom-end" type="number" min="1" max="31" value="10" />
+          </div>
+        </div>
+
+        <label id="export-empty-wrap" class="checkbox-row hidden">
+          <input id="export-include-empty" type="checkbox" />
+          <span>Include empty days / shifts</span>
+        </label>
+
+        <div class="modal-footer">
+          <button id="cancel-export-modal-btn" type="button" class="btn btn-outline">Cancel</button>
+          <button id="confirm-export-btn" type="submit" class="btn btn-primary">Print / Save PDF</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Dedicated A4 Print / PDF Sheet Container -->
+  <section id="export-print-area" class="export-print-area" aria-hidden="true"></section>
 
   <script src="/app.js"></script>
 </body>
