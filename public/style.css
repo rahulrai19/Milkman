@@ -839,26 +839,28 @@ body {
 .th-amount-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .th-edit-btn {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  border: 1px solid var(--pantone-7710-border);
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1.5px solid var(--pantone-7710-border);
   background: #ffffff;
   color: var(--pantone-7710-text);
   display: inline-grid;
   place-items: center;
   cursor: pointer;
   padding: 0;
+  box-shadow: 0 1px 4px rgba(0, 175, 186, 0.16);
   transition: all 0.15s ease;
   flex-shrink: 0;
 }
 
 .th-edit-btn:hover {
   background: var(--pantone-7710-light);
+  transform: translateY(-1px);
 }
 
 .th-edit-btn.active {
@@ -870,20 +872,22 @@ body {
 .amount-cell-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .row-edit-trigger {
   display: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  border: 1px solid var(--pantone-7710-border);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1.5px solid var(--pantone-7710-border);
   background: #ffffff;
   color: var(--pantone-7710-text);
   place-items: center;
   cursor: pointer;
   padding: 0;
+  box-shadow: 0 1px 4px rgba(0, 175, 186, 0.14);
+  transition: all 0.15s ease;
   flex-shrink: 0;
 }
 
@@ -1326,7 +1330,7 @@ body {
   }
 
   .container {
-    padding: 10px 6px 0;
+    padding: 10px 4px 0;
   }
 
   .clients-grid {
@@ -1433,7 +1437,7 @@ body {
     line-height: 1.35;
   }
 
-  /* Compact Column Table View on mobile — fits maximum columns cleanly */
+  /* Compact Column Table View on mobile — fits all 7 columns + edit button cleanly */
   .table-card {
     border-radius: 14px;
   }
@@ -1444,55 +1448,73 @@ body {
   }
 
   .report-table thead th {
-    padding: 8px 4px;
-    font-size: 0.62rem;
-    letter-spacing: 0.02em;
-    white-space: nowrap;
+    padding: 7px 3px;
+    font-size: 0.58rem;
+    letter-spacing: 0.01em;
+    line-height: 1.2;
+    white-space: normal;
+    vertical-align: middle;
   }
 
   .report-table thead th:first-child,
   .report-table tbody td:first-child,
   .report-table tfoot td:first-child {
-    padding-left: 8px;
+    padding-left: 7px;
   }
 
   .report-table thead th:last-child,
   .report-table tbody td:last-child,
   .report-table tfoot td:last-child {
-    padding-right: 8px;
+    padding-right: 7px;
+  }
+
+  .th-amount-wrap {
+    gap: 4px;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .th-edit-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
   }
 
   .report-table tbody td {
-    padding: 5px 4px;
-    font-size: 0.74rem;
-  }
-
-  .day-cell {
-    width: 24px;
-  }
-
-  .shift-badge {
-    min-width: 26px;
-    padding: 2px 5px;
-    font-size: 0.62rem;
-  }
-
-  .num-input {
-    width: 54px;
-    min-height: 32px;
-    padding: 4px 5px;
-    border-radius: 8px;
-    font-size: 0.78rem;
-    text-align: center;
-  }
-
-  .calc-cell {
+    padding: 5px 3px;
     font-size: 0.72rem;
   }
 
+  .day-cell {
+    width: 22px;
+  }
+
+  .shift-badge {
+    min-width: 24px;
+    padding: 2px 4px;
+    font-size: 0.6rem;
+  }
+
+  .num-input {
+    width: 46px;
+    min-height: 30px;
+    padding: 3px 4px;
+    border-radius: 7px;
+    font-size: 0.75rem;
+    text-align: center;
+  }
+
+  .override-input {
+    width: 52px;
+  }
+
+  .calc-cell {
+    font-size: 0.7rem;
+  }
+
   .total-row td {
-    padding: 9px 4px;
-    font-size: 0.73rem;
+    padding: 8px 3px;
+    font-size: 0.7rem;
   }
 
   /* Block view tweaks on mobile */
